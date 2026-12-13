@@ -34,11 +34,11 @@
 /*~struct~FontStruct:
  * @param Filename
  * @text Filename
- * @dyfault mplus-2p-bold-sub.woff
+ * @default mplus-2p-bold-sub.woff
  *
  * @param Family
  * @text Family
- * @dyfault MyFont
+ * @default MyFont
  */
 
 /*:ru
@@ -71,20 +71,20 @@
 /*~struct~FontStruct:ru
  * @param Filename
  * @text Файл
- * @dyfault mplus-2p-bold-sub.woff
+ * @default mplus-2p-bold-sub.woff
  *
  * @param Family
  * @text Семейство
- * @dyfault MyFont
+ * @default MyFont
  */
 
 (function() {
     var parameters = PluginManager.parameters("Phileas_CustomFonts");
-    var fonts = JSON.parse(parameters["fonts"]);
+    var fonts = JSON.parse(parameters["fonts"] || "[]");
     for (let i = 0; i < fonts.length; ++i) {
         fonts[i] = JSON.parse(fonts[i]);
-        fonts[i].Filename = fonts[i].Filename.trim();
-        fonts[i].Family = fonts[i].Family.trim();
-        FontManager.load(fonts[i].Family, fonts[i].Filename);
+        const filename = fonts[i].Filename?.trim();
+        const family = fonts[i].Family?.trim();
+        if (filename && family) FontManager.load(family, filename);
     }
 }());

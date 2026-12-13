@@ -249,6 +249,40 @@
 
     let $defaultSettings = null;
     let $settings = null;
+    if (DataManager.phileasCatalogWrite === undefined) {
+        DataManager.phileasCatalogWrite = null;
+        const saveObject = StorageManager.saveObject;
+        StorageManager.saveObject = function(name, object) {
+            const pending = saveObject.call(this, name, object);
+            if (name === "global") {
+                DataManager.phileasCatalogWrite = pending;
+                pending.catch(error => console.error("Could not write the save catalog:", error));
+            }
+            return pending;
+        };
+    }
+
+    let operationQueue = Promise.resolve();
+    const waiting = new WeakSet();
+
+    function queueOperation(operation) {
+        const pending = operationQueue.then(operation);
+        operationQueue = pending.catch(() => {});
+        return pending;
+    }
+
+    function assertSaveName(name) {
+        if (typeof name !== "string" || !name || /[.\s]$|[<>:"/\\|?*\x00-\x1f]/.test(name)
+            || /^(?:global|config|phileas_global|seenMsgCash)$/i.test(name)
+            || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+            || /^file(?:0|[1-9]\d*)$/i.test(name) && !name.startsWith("file")) {
+            throw new Error("Invalid or reserved save file name: " + name);
+        }
+    }
+
+    function rememberGlobalData() {
+        return Promise.resolve(globalThis.GlobalDataManager?.saveData()).catch(() => {});
+    }
 
 
 //-----------------------------------------------------------------------------
@@ -272,27 +306,29 @@
         $settings.autosave = $defaultSettings.autosave;
     };
 
-    Game_System.prototype.saveGame = async function(file) {
-        this.onBeforeSave();
-
-        const contents = DataManager.makeSaveContents();
-        const savefileId = DataManager.saveManagerTryGetSavefileId(file);
-        const info = Number.isFinite(savefileId) ? DataManager.makeSavefileInfo() : null;
-        await Promise.all([
-            StorageManager.saveObject(file, contents),
-            globalThis.GlobalDataManager?.saveData()
-        ]);
-        if (info) {
-            DataManager._globalInfo[savefileId] = info;
-            DataManager.saveGlobalInfo();
-        }
-        return 0;
+    Game_System.prototype.saveGame = function(file) {
+        return queueOperation(async () => {
+            assertSaveName(file);
+            if (this !== $gameSystem) return;
+            this.onBeforeSave();
+            const slot = DataManager.saveManagerTryGetSavefileId(file);
+            if (slot !== null) {
+                const result = await DataManager.saveGame(slot);
+                await DataManager.phileasCatalogWrite;
+                return result;
+            }
+            const contents = DataManager.makeSaveContents();
+            await Promise.all([StorageManager.saveObject(file, contents), rememberGlobalData()]);
+            return 0;
+        });
     };
 
-    Game_System.prototype.loadGame = async function(file) {
-        await globalThis.GlobalDataManager?.saveData();
-        await DataManager.executeSaveManagerLoad(file);
-        DataManager.onSaveManagerLoadSuccess();
+    Game_System.prototype.loadGame = function(file) {
+        return queueOperation(async () => {
+            if (this !== $gameSystem) return;
+            await DataManager.executeSaveManagerLoad(file);
+            DataManager.onSaveManagerLoadSuccess();
+        });
     };
 
 
@@ -323,20 +359,34 @@
     }
 
     function saveByCommand(params) {
-        const file = params["file"];
-        $gameSystem.saveGame(file).catch(error => {
-            console.error("Save Manager could not save the game:", error);
-            SoundManager.playBuzzer();
-        });
+        waitForOperation(this, $gameSystem.saveGame(params["file"]));
     }
 
     function loadByCommand(params) {
-        const file = params["file"];
-        $gameSystem.loadGame(file).catch(error => {
-            console.error("Save Manager could not load the game:", error);
+        waitForOperation(this, $gameSystem.loadGame(params["file"]));
+    }
+
+    function waitForOperation(interpreter, operation) {
+        if (interpreter?.setWaitMode) {
+            waiting.add(interpreter);
+            interpreter.setWaitMode("phileasSaveManager");
+        }
+        operation.catch(error => {
+            console.error("Save Manager operation failed:", error);
             SoundManager.playBuzzer();
+        }).finally(() => {
+            if (interpreter?.setWaitMode) waiting.delete(interpreter);
         });
     }
+
+    const Origin_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasSaveManager") {
+            if (waiting.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Origin_updateWaitMode.call(this);
+    };
 
 
 //-----------------------------------------------------------------------------
@@ -349,26 +399,43 @@
     }
 
     DataManager.saveManagerTryGetSavefileId = function(saveName) {
-        if (!saveName.startsWith("file")) {
-            return null;
-        }
-
-        const id = saveName.substring(4);
-
-        if (!isFinite(id)) {
-            return null;
-        }
-
-        return Number(id);
+        const match = /^file(0|[1-9]\d*)$/.exec(saveName);
+        const id = match ? Number(match[1]) : NaN;
+        return id < this.maxSavefiles() ? id : null;
     };
 
-    DataManager.executeSaveManagerLoad = function(saveName) {
-        return StorageManager.loadObject(saveName).then(contents => {
+    DataManager.phileasRestoreSaveContents ??= function(contents) {
+        const required = ["system", "screen", "timer", "switches", "variables", "selfSwitches", "actors", "party", "map", "player"];
+        if (!required.every(key => contents?.[key] && typeof contents[key] === "object" && !Array.isArray(contents[key]))) {
+            throw new Error("The save is missing or incomplete.");
+        }
+        const previous = this.makeSaveContents();
+        const temp = $gameTemp;
+        const message = $gameMessage;
+        const troop = $gameTroop;
+        try {
             this.createGameObjects();
             this.extractSaveContents(contents);
             this.correctDataErrors();
+        } catch (error) {
+            $gameTemp = temp;
+            $gameMessage = message;
+            $gameTroop = troop;
+            this.extractSaveContents(previous);
+            throw error;
+        }
+    };
+
+    DataManager.executeSaveManagerLoad = async function(saveName) {
+        assertSaveName(saveName);
+        const load = async () => {
+            const contents = await StorageManager.loadObject(saveName);
+            await rememberGlobalData();
+            this.phileasRestoreSaveContents(contents);
             return 0;
-        });
+        };
+        const files = globalThis.Phileas_FileManager;
+        return files?.queueSaveOperation ? files.queueSaveOperation(load) : load();
     };
 
     DataManager.onSaveManagerLoadSuccess = function() {

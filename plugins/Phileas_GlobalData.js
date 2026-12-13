@@ -496,34 +496,34 @@ function GlobalDataManager() {
 }
 
 GlobalDataManager.saveData = function() {
+    if (!$gameSwitches || !$gameVariables) return this.loadData();
     const content = this.makeGlobalSaveContent();
     this._cachedContent = content;
+    this._loaded = true;
 
-    this._saveQueue = this._saveQueue
-        .then(() => StorageManager.saveObject(this._globalSaveFileName, content))
-        .catch((e) => {
-            console.warn(`[Phileas's] Global data saving failed`, e);
-            return 0;
-        });
+    const pending = this._saveQueue.catch(() => {})
+        .then(() => StorageManager.saveObject(this._globalSaveFileName, content));
+    this._saveQueue = pending;
+    pending.catch(error => console.warn("Phileas Global Data could not save:", error));
 
-    return this._saveQueue;
+    return pending;
 };
 
 GlobalDataManager.loadData = function() {
-    if (this._cachedContent) {
-        this.extractGlobalSaveContent();
-        return;
+    if (this._loaded) {
+        if (this._cachedContent) this.extractGlobalSaveContent();
+        return Promise.resolve();
     }
 
-    StorageManager.loadObject(this._globalSaveFileName)
-        .then(content => {
+    this._loadPromise ??= StorageManager.loadObject(this._globalSaveFileName).then(content => {
+        if (!this._loaded && content && Array.isArray(content.switches) && Array.isArray(content.variables)) {
             this._cachedContent = content;
             this.extractGlobalSaveContent();
-            return 0;
-        })
-        .catch((e) => {
-            console.warn(`[Phileas's] Global data loading failed`, e);
-        });
+        }
+    }).catch(error => console.warn("Phileas Global Data could not load:", error)).finally(() => {
+        this._loaded = true;
+    });
+    return this._loadPromise;
 };
 
 GlobalDataManager.addSwitchData = function(key, switchId) {
@@ -590,22 +590,22 @@ GlobalDataManager.clearAllData = function() {
 
 GlobalDataManager.makeGlobalSaveContent = function() {
     return {
-        switches: $gameSwitches._data,
-        variables: $gameVariables._data,
-        data: this._data
+        switches: $gameSwitches._data.slice(),
+        variables: $gameVariables._data.slice(),
+        data: { ...this._data }
     };
 };
 
 GlobalDataManager.extractGlobalSaveContent = function() {
     const content = this._cachedContent;
-    this._data = content.data;
+    this._data = { ...content.data };
 
-    if (!$gameSwitches || !$gameVariables || !this._globalSwitchIds || !this._globalVariableIds) {
+    if (!$gameSwitches || !$gameVariables) {
         return;
     }
 
-    this._globalSwitchIds.forEach((id) => $gameSwitches.setValue(id, content.switches[id]));
-    this._globalVariableIds.forEach((id) => $gameVariables.setValue(id, content.variables[id]));
+    this._globalSwitchIds.forEach(id => $gameSwitches.setValue(id, content.switches[id] ?? false));
+    this._globalVariableIds.forEach(id => $gameVariables.setValue(id, content.variables[id] ?? 0));
 };
 
 GlobalDataManager.flush = function() {
@@ -617,11 +617,13 @@ GlobalDataManager.flush = function() {
  */
 GlobalDataManager._data = {};
 
-GlobalDataManager._globalSwitchIds = null;
-GlobalDataManager._globalVariableIds = null;
+GlobalDataManager._globalSwitchIds = [];
+GlobalDataManager._globalVariableIds = [];
 
 GlobalDataManager._saveQueue = Promise.resolve();
 GlobalDataManager._cachedContent = null;
+GlobalDataManager._loadPromise = null;
+GlobalDataManager._loaded = false;
 
 GlobalDataManager._type = {
     SWITCH: 0,
@@ -714,7 +716,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     function parsePluginParamArray(data) {
         if (data == undefined) {
-            return null;
+            return [];
         }
         
         const arr = JSON.parse(data);
@@ -734,26 +736,31 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     const Original_SceneManager_exit = SceneManager.exit;
     SceneManager.exit = function() {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_SceneManager_exit.call(this));
+        GlobalDataManager.saveData().catch(() => {}).then(() => Original_SceneManager_exit.call(this));
     };
 
     const Original_SceneManager_reloadGame = SceneManager.reloadGame;
     SceneManager.reloadGame = function() {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_SceneManager_reloadGame.call(this));
+        GlobalDataManager.saveData().catch(() => {}).then(() => Original_SceneManager_reloadGame.call(this));
     };
 
     const Original_DataManager_saveGame = DataManager.saveGame;
     DataManager.saveGame = function(savefileId) {
-        GlobalDataManager.saveData();
-        return GlobalDataManager.flush().then(() => Original_DataManager_saveGame.call(this, savefileId));
+        return Promise.all([
+            Original_DataManager_saveGame.call(this, savefileId),
+            GlobalDataManager.saveData().catch(() => {})
+        ]).then(([result]) => result);
     };
 
     const Original_DataManager_loadGlobalInfo = DataManager.loadGlobalInfo;
     DataManager.loadGlobalInfo = function() {
         Original_DataManager_loadGlobalInfo.call(this);
         GlobalDataManager.loadData();
+    };
+
+    const Original_DataManager_isGlobalInfoLoaded = DataManager.isGlobalInfoLoaded;
+    DataManager.isGlobalInfoLoaded = function() {
+        return Original_DataManager_isGlobalInfoLoaded.call(this) && GlobalDataManager._loaded;
     };
 
     const Original_DataManager_setupNewGame= DataManager.setupNewGame;
@@ -773,8 +780,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     const Original_Scene_Load_executeLoad = Scene_Load.prototype.executeLoad;
     Scene_Load.prototype.executeLoad = function(savefileId) {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_Scene_Load_executeLoad.call(this, savefileId));
+        GlobalDataManager.saveData().catch(() => {}).then(() => Original_Scene_Load_executeLoad.call(this, savefileId));
     };
 
 }());

@@ -463,19 +463,10 @@
             }
         }
     
-        SceneManager._scene.updateOutlines();
-        const targets = SceneManager._scene.getTargets(pictureNumbers);
-            for (let j = 0; j < targets.length; ++j) {
-            if (!targets[j]) {
-                continue;
-            }
-        
-            let arr = targets[j].filters || [];
-            arr = arr.filter(item => item.phileasPictureOutline !== true);
-            targets[j].filters = arr;
-        }
+        const scene = SceneManager._scene;
+        for (const sprite of scene.getTargets(pictureNumbers)) removeOutline(sprite);
     }
-    
+
     function set(params) {
         const pictureNumbers = [Number(params["pictureNumber"])];
         createPhileasFilter(params, pictureNumbers);
@@ -506,20 +497,10 @@
     
     function eraseAll() {
         phileasOutlineFilters = [];
-    
-        SceneManager._scene.updateOutlines();
-        const targets = SceneManager._scene._spriteset._pictureContainer.children;
-        for (let j = 0; j < targets.length; ++j) {
-            if (!targets[j]) {
-                continue;
-            }
-        
-            let arr = targets[j].filters || [];
-            arr = arr.filter(item => item.phileasPictureOutline !== true);
-            targets[j].filters = arr;
-        }
+        const targets = SceneManager._scene?._spriteset?._pictureContainer?.children ?? [];
+        for (const sprite of targets) removeOutline(sprite);
     }
-    
+
     function setFace(params) {
         phileasFaceFilter = createFilter(params);
     }
@@ -549,7 +530,21 @@
         return addBitmapOutline(newBitmap);
     }
     
+    function removeBakedOutline(sprite) {
+        const baked = sprite.phileasOutlineBake;
+        if (!baked) return;
+        if (sprite.bitmap === baked.bitmap) sprite.bitmap = baked.original;
+        baked.bitmap.destroy();
+        delete sprite.phileasOutlineBake;
+    }
+
+    function removeOutline(sprite) {
+        removeBakedOutline(sprite);
+        if (sprite.filters) sprite.filters = sprite.filters.filter(filter => !filter.phileasPictureOutline);
+    }
+
     function applyFilter(sprite, filter) {
+        removeBakedOutline(sprite);
         let arr = sprite.filters || [];
         arr = arr.filter(item => item.phileasPictureOutline !== true);
         arr.push(filter);
@@ -557,12 +552,12 @@
     }
     
     function bakeSprite(sprite, filter) {
-        if (sprite.isBaked) {
-            return;
-        }
-    
-        const w = sprite.width;
-        const h = sprite.height;
+        if (sprite.phileasOutlineBake?.filter === filter) return;
+        removeOutline(sprite);
+        if (!sprite.bitmap?.isReady()) return;
+
+        const w = sprite.bitmap.width;
+        const h = sprite.bitmap.height;
         if (w == 0 || h == 0) {
             return;
         }
@@ -584,17 +579,18 @@
         const newBitmap = new Bitmap(w, h);
         newBitmap._context.drawImage(canvas, 0, 0);
         newBitmap.baseTexture.update();
-    
+        rt.destroy(true);
+
+        sprite.phileasOutlineBake = { filter, original: sprite.bitmap, bitmap: newBitmap };
         sprite.bitmap = newBitmap;
-        sprite.isBaked = true;
     }
     
     Scene_Base.prototype.getTargets = function(targetIds) {
         const targets = [];
-        const picturesContainer = this._spriteset._pictureContainer.children;
+        const picturesContainer = this._spriteset?._pictureContainer?.children ?? [];
     
         targetIds.forEach(targetId => {
-            const pictureId = $gameScreen.realPictureId(targetId) - 1;
+            const pictureId = targetId - 1;
             if (picturesContainer[pictureId]) { 
                 targets.push(picturesContainer[pictureId]);
             }
@@ -604,20 +600,15 @@
     }
     
     Scene_Base.prototype.updateOutlines = function() {
-        for (let i = 0; i < phileasOutlineFilters.length; ++i) {
-            const targets = this.getTargets(phileasOutlineFilters[i].phileasPictureNumbers);
-        
-            for (let j = 0; j < targets.length; ++j) {
-                if (!targets[j]) {
-                    continue;
-                }
-            
-                if (phileasOutlineFilters[i].needBacking) {
-                    bakeSprite(targets[j], phileasOutlineFilters[i]);
-                } else {
-                    applyFilter(targets[j], phileasOutlineFilters[i]);
-                }
+        const filtersByPicture = new Map();
+        for (const filter of phileasOutlineFilters) {
+            for (const sprite of this.getTargets(filter.phileasPictureNumbers)) {
+                filtersByPicture.set(sprite, filter);
             }
+        }
+        for (const [sprite, filter] of filtersByPicture) {
+            if (filter.needBacking) bakeSprite(sprite, filter);
+            else applyFilter(sprite, filter);
         }
     };
         
@@ -626,8 +617,8 @@
     
     const Origin_Sprite_Picture_loadBitmap = Sprite_Picture.prototype.loadBitmap;
     Sprite_Picture.prototype.loadBitmap = function() {
+        removeOutline(this);
         Origin_Sprite_Picture_loadBitmap.call(this);
-        this.isBaked = false;
     };
     
     const Origin_updateMain = Scene_Map.prototype.updateMain;

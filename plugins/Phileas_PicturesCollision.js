@@ -114,166 +114,70 @@
 
     PluginManager.registerCommand("Phileas_PicturesCollision", "isColliding", isColliding);
 
-    function makeRect(x, y, xx, yy) {
-        const rect = new Object();
-        rect.x = x;
-        rect.y = y;
-        rect.xx = xx;
-        rect.yy = yy;
-        return rect;
-    }
+    const masks = new WeakMap();
 
-    function isRectColliding(rect1, rect2) {
-          if (rect1.xx < rect2.x || rect2.xx < rect1.x) {
-              return false;
-          }
-          
-          if (rect1.yy < rect2.y || rect2.yy < rect1.y) {
-              return false;
-          }
-          
-          return true;
-    }
-
-    function isRegularPicturesColliding(firstPictureId, secondPictureId) {
-        const firstBounds = phileasCollisionPictures[firstPictureId]._bounds;
-        const secondBounds = phileasCollisionPictures[secondPictureId]._bounds;
-        
-        const rect1 = makeRect(firstBounds.minX, firstBounds.minY, firstBounds.maxX, firstBounds.maxY);
-        const rect2 = makeRect(secondBounds.minX, secondBounds.minY, secondBounds.maxX, secondBounds.maxY);
-        
-        return isRectColliding(rect1, rect2);
-    }
-
-    function ensureContext(bitmap) {
-        if (bitmap._context) {
-            return bitmap._context;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width  = bitmap.width;
-        canvas.height = bitmap.height;
-        const context = canvas.getContext("2d");
-
-        const src = bitmap._image
-            || (bitmap.baseTexture
-                && bitmap.baseTexture.resource 
-                && bitmap.baseTexture.resource.source);
-
-        if (src) {
-            context.drawImage(src, 0, 0);
-        }
-
-        bitmap._canvas  = canvas;
-        bitmap._context = context;
-
-        return bitmap._context;
+    function pictureSprite(id) {
+        const sprite = phileasCollisionPictures[id];
+        return sprite?.picture() && sprite.worldVisible && sprite.opacity > 0 && sprite.bitmap?.isReady()
+            ? sprite
+            : null;
     }
 
     function ensureMask(bitmap) {
-        if (bitmap._maskData) {
-            return bitmap._maskData;
-        }
-
-        const context = ensureContext(bitmap);
         const { width, height } = bitmap;
-        const img = context.getImageData(0, 0, width, height).data;
-        const mask = new Uint8Array(width * height);
-
-        for (let i = 0, p = 3; i < mask.length; i++, p += 4) {
-            mask[i] = img[p] >= 128 ? 1 : 0;
+        const version = bitmap.baseTexture.dirtyId;
+        const previous = masks.get(bitmap);
+        if (previous && previous.version === version && previous.width === width && previous.height === height) {
+            return previous.pixels;
         }
 
-        bitmap._maskData = mask;
-
-        return bitmap._maskData;
+        const rgba = bitmap.context.getImageData(0, 0, width, height).data;
+        const pixels = new Uint8Array(width * height);
+        for (let i = 0; i < pixels.length; i++) {
+            pixels[i] = rgba[i * 4 + 3] > 0;
+        }
+        masks.set(bitmap, { version, width, height, pixels });
+        return pixels;
     }
 
-    function isPixelColliding(firstSprite, secondSprite) {
-        const firstBitmap = firstSprite.bitmap;
-        const secondBitmap = secondSprite.bitmap;
+    function pixelSampler(sprite) {
+        const bitmap = sprite.bitmap;
+        const matrix = sprite.worldTransform.clone().invert();
+        const pixels = ensureMask(bitmap);
+        const frame = sprite._frame;
+        const width = frame.width;
+        const height = frame.height;
+        const dx = matrix.tx + sprite.anchor.x * width;
+        const dy = matrix.ty + sprite.anchor.y * height;
+        return (x, y) => {
+            const px = Math.floor(matrix.a * x + matrix.c * y + dx);
+            const py = Math.floor(matrix.b * x + matrix.d * y + dy);
+            return px >= 0 && py >= 0 && px < width && py < height &&
+                pixels[(py + frame.y) * bitmap.width + px + frame.x] > 0;
+        };
+    }
 
-        if (!firstBitmap || !firstBitmap.isReady() || !secondBitmap || !secondBitmap.isReady()) {
-            return false;
-        }
+    function picturesCollide(first, second, ignoreTransparentPixels) {
+        if (!first || !second) return false;
+        const a = first.getBounds();
+        const b = second.getBounds();
+        const left = Math.max(a.x, b.x);
+        const top = Math.max(a.y, b.y);
+        const right = Math.min(a.x + a.width, b.x + b.width);
+        const bottom = Math.min(a.y + a.height, b.y + b.height);
+        if (!ignoreTransparentPixels) return right >= left && bottom >= top;
+        if (right <= left || bottom <= top) return false;
 
-        const b1 = firstSprite.getBounds();
-        const b2 = secondSprite.getBounds();
-        const left   = Math.max(b1.x, b2.x);
-        const right  = Math.min(b1.x + b1.width,  b2.x + b2.width);
-        const top    = Math.max(b1.y, b2.y);
-        const bottom = Math.min(b1.y + b1.height, b2.y + b2.height);
-
-        if (right <= left || bottom <= top) {
-            return false;
-        }
-
-        const inv1 = new PIXI.Point();
-        const tmp  = new PIXI.Point();
-        const ax1  = firstSprite.anchor.x * firstBitmap.width;
-        const ay1  = firstSprite.anchor.y * firstBitmap.height;
-
-        tmp.set(left, top);
-        firstSprite.worldTransform.applyInverse(tmp, inv1);
-        const minX = Math.max(0, Math.floor(inv1.x + ax1));
-        const minY = Math.max(0, Math.floor(inv1.y + ay1));
-
-        tmp.set(right, bottom);
-        firstSprite.worldTransform.applyInverse(tmp, inv1);
-        const maxX = Math.min(firstBitmap.width,  Math.ceil(inv1.x + ax1));
-        const maxY = Math.min(firstBitmap.height, Math.ceil(inv1.y + ay1));
-
-        if (minX >= maxX || minY >= maxY) {
-            return false;
-        }
-
-        const mask1 = ensureMask(firstBitmap);
-        const mask2 = ensureMask(secondBitmap);
-
-        const inv2 = secondSprite.worldTransform.clone().invert();
-        const M    = inv2.clone().append(firstSprite.worldTransform);
-
-        const w1  = firstBitmap.width;
-        const w2  = secondBitmap.width;
-        const h2  = secondBitmap.height;
-        const ax2 = secondSprite.anchor.x * w2;
-        const ay2 = secondSprite.anchor.y * h2;
-
-        for (let y = minY; y < maxY; ++y) {
-            const row1 = y * w1;
-            for (let x = minX; x < maxX; ++x) {
-                if (!mask1[row1 + x]) { 
-                    continue;
-                }
-
-                const rx = x - ax1;
-                const ry = y - ay1;
-                const bx = (M.a * rx + M.c * ry + M.tx + ax2) | 0;
-                const by = (M.b * rx + M.d * ry + M.ty + ay2) | 0;
-
-                if (bx < 0 || by < 0 || bx >= w2 || by >= h2) {
-                    continue;
-                }
-
-                if (mask2[by * w2 + bx]) {
-                    return true;
-                }
+        const firstPixel = pixelSampler(first);
+        const secondPixel = pixelSampler(second);
+        for (let row = Math.floor(top); row < bottom; row++) {
+            const y = (Math.max(row, top) + Math.min(row + 1, bottom)) / 2;
+            for (let column = Math.floor(left); column < right; column++) {
+                const x = (Math.max(column, left) + Math.min(column + 1, right)) / 2;
+                if (firstPixel(x, y) && secondPixel(x, y)) return true;
             }
         }
-
         return false;
-    }
-
-
-    function isIrregularPicturesColliding(firstPictureId, secondPictureId) {
-        if (!isRegularPicturesColliding(firstPictureId, secondPictureId)) {
-            return false;
-        }
-
-        const firstSprite = phileasCollisionPictures[firstPictureId];
-        const secondSprite = phileasCollisionPictures[secondPictureId];
-
-        return isPixelColliding(firstSprite, secondSprite);
     }
 
     function isColliding(params) {
@@ -282,18 +186,24 @@
         const resultSwitchId = Number(params["resultSwitchId"]);
         const ignoreTransparentPixels = params["ignoreTransparentPixels"] == "true";
         
-        const result = ignoreTransparentPixels
-            ? isIrregularPicturesColliding(firstPictureId, secondPictureId)
-            : isRegularPicturesColliding(firstPictureId, secondPictureId);
+        const result = picturesCollide(pictureSprite(firstPictureId), pictureSprite(secondPictureId), ignoreTransparentPixels);
         
         $gameSwitches.setValue(resultSwitchId, result);
     }
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
-    Origin_SpriteInitialize = Sprite_Picture.prototype.initialize;
+    const Origin_SpriteInitialize = Sprite_Picture.prototype.initialize;
     Sprite_Picture.prototype.initialize = function(pictureId) {
         phileasCollisionPictures[pictureId] = this;
         Origin_SpriteInitialize.call(this, pictureId);
+    };
+
+    const Origin_SpriteDestroy = Sprite_Picture.prototype.destroy;
+    Sprite_Picture.prototype.destroy = function(options) {
+        if (phileasCollisionPictures[this._pictureId] === this) {
+            delete phileasCollisionPictures[this._pictureId];
+        }
+        Origin_SpriteDestroy.call(this, options);
     };
 }());

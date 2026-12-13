@@ -200,24 +200,35 @@
     Window_PhileasCredits.prototype.constructor = Window_PhileasCredits;
 
     Window_PhileasCredits.prototype.initialize = function(rect) {
-        Window_Scrollable.prototype.initialize.call(this, rect);
         this._lines = $creditsText.split("\n");
         this._lineHeight = this.lineHeight();
-        this.drawText();
+        Window_Scrollable.prototype.initialize.call(this, rect);
+        this.paint();
         this.activate();
     };
 
-    Window_PhileasCredits.prototype.scrollHeight = function() {
+    Window_PhileasCredits.prototype.overallHeight = function() {
         return this._lines.length * this._lineHeight + this.itemPadding() * 2;
     };
 
-    Window_PhileasCredits.prototype.drawText = function() {
+    Window_PhileasCredits.prototype.scrollBlockHeight = function() {
+        return this._lineHeight;
+    };
+
+    Window_PhileasCredits.prototype.contentsHeight = function() {
+        return Window_Scrollable.prototype.contentsHeight.call(this) + this._lineHeight;
+    };
+
+    Window_PhileasCredits.prototype.paint = function() {
+        this.contents.clear();
         const padX = this.itemPadding();
         const padY = this.itemPadding();
-        let y = padY;
-        for (let i = 0; i < this._lines.length; ++i) {
+        const baseY = this.scrollBaseY();
+        const first = Math.max(0, Math.floor((baseY - padY) / this._lineHeight));
+        for (let i = first; i < this._lines.length; i++) {
+            const y = padY + i * this._lineHeight - baseY;
+            if (y >= this.contents.height) break;
             this.drawTextEx(this._lines[i], padX, y, this.innerWidth - padX * 2);
-            y += this._lineHeight;
         }
     };
 

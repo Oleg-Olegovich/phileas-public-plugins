@@ -146,7 +146,13 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        fastForwardMode = contents.phileasFastForwardMode;
+        fastForwardMode = contents.phileasFastForwardMode ?? 0;
+    };
+
+    const Origin_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        Origin_setupNewGame.call(this);
+        enableFastForward();
     };
 
     const Origin_Scene_Map_isFastWorward = Scene_Map.prototype.isFastForward;

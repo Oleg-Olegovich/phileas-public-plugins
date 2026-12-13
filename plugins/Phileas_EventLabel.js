@@ -109,7 +109,7 @@
  * @arg eventId
  * @text Event ID
  * @type number
- * @desc Input a event ID (it is a positive number).
+ * @desc Enter an event ID (it is a positive number).
  * @default 1
  * @arg text
  * @text Tags
@@ -133,7 +133,7 @@
  * @arg eventId
  * @text Event ID
  * @type number
- * @desc Input a event ID (it is a positive number).
+ * @desc Enter an event ID (it is a positive number).
  * @default 1
  * 
  * @arg LabelText
@@ -666,7 +666,7 @@
     Window_PhileasEventLabel.prototype = Object.create(Window_Base.prototype);
     Window_PhileasEventLabel.prototype.constructor = Window_PhileasEventLabel;
 
-    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible) {
+    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible, note = eventObject.note) {
         this.eventObject = eventObject;
         this.isPlayer = this.eventObject instanceof Game_Player;
         this.isVisible = isVisible;
@@ -676,7 +676,7 @@
         Window_Base.prototype.initialize.call(this, new Rectangle(0, 0, width, this.fittingHeight(1) + 10));
         this.opacity = this.contentsOpacity = 0;
         this.visible = false;
-        this.setPhileasLabelData(eventObject.note);
+        this.setPhileasLabelData(note);
         this.drawPhileasLabel();
         SceneManager._scene._spriteset.addChild(this);
     };
@@ -949,13 +949,11 @@
 
             let e = events[i]._character.event();
 
-            if (commandEventLabels[$gameMap._mapId] != undefined && commandEventLabels[$gameMap._mapId][e.id] != null) {
-                e.note = commandEventLabels[$gameMap._mapId][e.id];
-                e.meta = getMeta(e.note);
-            }
+            const note = commandEventLabels[$gameMap._mapId]?.[e.id] ?? e.note;
+            const meta = getMeta(note);
 
-            if (e.meta.LabelText != undefined || e.meta.LabelImage != undefined) {
-                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible);
+            if (meta.LabelText != undefined || meta.LabelImage != undefined) {
+                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible, note);
                 SceneManager._scene.phileasLabelWindows[e.id] = label;
                 events[i].phileasEventLabelWindow = label;
             }
@@ -1014,6 +1012,9 @@
             return;
         }
 
+        const event = $gameMap.event(eventId);
+        if (!event) return;
+
         if (text == undefined) {
             text = "";
         }
@@ -1028,7 +1029,7 @@
             label = scene.phileasLabelWindows[eventId];
         }
         else {
-            label = new Window_PhileasEventLabel($gameMap.event(eventId).event(), PhileasEventLabelSettings.drawByDefault);
+            label = new Window_PhileasEventLabel(event.event(), PhileasEventLabelSettings.drawByDefault);
             scene.phileasLabelWindows[eventId] = label;
             let sprites = scene._spriteset._characterSprites;
             for (let i = 0; i < sprites.length; ++i) {
@@ -1081,12 +1082,13 @@
                 continue;
             }
 
-            if (value == "true") {
+            const isFlag = tag === "LabelCheckDirection" || tag === "LabelHideInvisible" || tag === "LabelOnlyOnHover";
+            if (isFlag && String(value) === "true") {
                 text.push(`<${tag}:yes>`);
                 continue;
             }
 
-            if (value == "false") {
+            if (isFlag && String(value) === "false") {
                 text.push(`<${tag}:no>`);
                 continue;
             }

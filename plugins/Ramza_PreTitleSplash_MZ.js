@@ -815,7 +815,8 @@ const phileas_musicDefaultStruct = {
 
 Ramza.PTS._go_to_scene = SceneManager.goto
 SceneManager.goto = function(sceneClass) {
-	if (this._scene && this._scene.constructor.name == "Scene_Boot" && sceneClass.name == "Scene_Title") {
+	if (sceneClass === Scene_Title && (this._scene instanceof Scene_Boot ||
+            (typeof Scene_Splash !== "undefined" && this._scene instanceof Scene_Splash))) {
         if (Ramza.PTS.params.disclaimer.show && !Ramza.PTS.params.disclaimer.after && !Ramza.PTS.params.disclaimer.showed) {
             sceneClass = Scene_Disclaimer;
         } else {

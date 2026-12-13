@@ -140,15 +140,17 @@
 
 //-----------------------------------------------------------------------------
 // MY CODE  
-    PluginManager.registerCommand("Phileas_EventLabel", "showAllLabels", showPhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "hideAllLabels", hidePhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "redrawAllLabels", redrawPhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "setLabelText", setPhileasEventLabelText);
-    PluginManager.registerCommand("Phileas_EventLabel", "setPlayerLabelText", setPhileasPlayerLabelText);
-    PluginManager.registerCommand("Phileas_EventLabel", "showPlayerLabel", showPhileasPlayerLabel);
-    PluginManager.registerCommand("Phileas_EventLabel", "hidePlayerLabel", hidePhileasPlayerLabel);
+    const filename = document.currentScript?.src?.split("/").pop();
+    const pluginName = filename ? decodeURIComponent(filename.replace(/\.js(?:\?.*)?$/, "")) : "Phileas_EventLabel without pictures";
+    PluginManager.registerCommand(pluginName, "showAllLabels", showPhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "hideAllLabels", hidePhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "redrawAllLabels", redrawPhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "setLabelText", setPhileasEventLabelText);
+    PluginManager.registerCommand(pluginName, "setPlayerLabelText", setPhileasPlayerLabelText);
+    PluginManager.registerCommand(pluginName, "showPlayerLabel", showPhileasPlayerLabel);
+    PluginManager.registerCommand(pluginName, "hidePlayerLabel", hidePhileasPlayerLabel);
 
-    var parameters = PluginManager.parameters("Phileas_EventLabel");
+    var parameters = PluginManager.parameters(pluginName);
     
     var PhileasEventLabelSettings = PhileasEventLabelSettings || {};
     PhileasEventLabelSettings.drawByDefault = (parameters["Draw by default"] || "true") == "true";
@@ -421,12 +423,15 @@
             text = "";
         }
         
+        const event = $gameMap.event(eventId);
+        if (!event) return;
+
         let label = undefined;
         if (eventId in scene.phileasLabelWindows) {
             label = scene.phileasLabelWindows[eventId];
         }
         else {
-            label = new Window_PhileasEventLabel($gameMap.event(eventId).event(), PhileasEventLabelSettings.drawByDefault);
+            label = new Window_PhileasEventLabel(event.event(), PhileasEventLabelSettings.drawByDefault);
             scene.phileasLabelWindows[eventId] = label;
             let sprites = scene._spriteset._characterSprites;
             for (let i = 0; i < sprites.length; ++i) {

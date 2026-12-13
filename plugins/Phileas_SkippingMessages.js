@@ -571,6 +571,8 @@
 
     let $seenCash = {}; // { tag: true }
     let $seenCashDirtiness = 0;
+    let $seenCashLoad;
+    let $seenCashSave = Promise.resolve();
     const commonEventIdByList = new WeakMap();
 
     setSkipOnCancel();
@@ -743,18 +745,23 @@
 
     function saveSeenCash() {
         const json = JSON.stringify($seenCash);
-        StorageManager.saveObject($seenCashFileName, json);
         $seenCashDirtiness = 0;
+        $seenCashSave = $seenCashSave.then(() => StorageManager.saveObject($seenCashFileName, json)).catch(error => {
+            console.warn("Could not save seen messages cache:", error);
+        });
+        return $seenCashSave;
     }
 
     function loadSeenCash() {
-        StorageManager.loadObject($seenCashFileName).then(json => {
-            $seenCash = JSON.parse(json);
-            return 0;
-        })
-        .catch(() => {
-            console.warn("Could not load seen messages cash!");
+        $seenCashLoad ??= StorageManager.loadObject($seenCashFileName).then(json => {
+            const seen = typeof json === "string" ? JSON.parse(json) : json;
+            if (seen && typeof seen === "object" && !Array.isArray(seen)) {
+                $seenCash = { ...seen, ...$seenCash };
+            }
+        }).catch(error => {
+            console.warn("Could not load seen messages cache:", error);
         });
+        return $seenCashLoad;
     }
 
 
@@ -797,16 +804,6 @@
             return { type: "unknown" };
         }
 
-        if (eventId > 0) {
-            const mapId = this._mapId || ($gameMap ? $gameMap.mapId() : 0);
-            return {
-                type: "map",
-                mapId,
-                eventId,
-                pageIndex: this._phileasFindPageIndexByList(eventId, list)
-            };
-        }
-
         let commonEventId = commonEventIdByList.get(list);
         if (!commonEventId) {
             commonEventId = this._phileasFindCommonEventIdByList(list);
@@ -819,6 +816,15 @@
             return {
                 type: "common",
                 commonEventId
+            };
+        }
+
+        if (eventId > 0) {
+            return {
+                type: "map",
+                mapId: this._mapId || ($gameMap ? $gameMap.mapId() : 0),
+                eventId,
+                pageIndex: this._phileasFindPageIndexByList(eventId, list)
             };
         }
 
@@ -1050,16 +1056,22 @@
 
         const Original_Game_Interpreter_command101 = Game_Interpreter.prototype.command101;
         Game_Interpreter.prototype.command101 = function(params) {
-            this._currentShowTextUid = this.makeCurrentShowTextUid();
-            $gameMessage._messageUid = this._currentShowTextUid;
-
-            return Original_Game_Interpreter_command101.call(this, params);
+            const uid = this.makeCurrentShowTextUid();
+            const started = Original_Game_Interpreter_command101.call(this, params);
+            if (started) {
+                this._currentShowTextUid = uid;
+                $gameMessage._messageUid = uid;
+            }
+            return started;
         };
 
         const Original_Game_Message_clear = Game_Message.prototype.clear;
         Game_Message.prototype.clear = function() {
+            const hasMorePages = this._nextTexts?.length > 0;
             Original_Game_Message_clear.call(this);
-            this._messageUid = null;
+            if (!hasMorePages) {
+                this._messageUid = null;
+            }
         };
 
         Game_Message.prototype.messageUid = function() {
@@ -1086,7 +1098,9 @@
 
         const Original_terminateMessage = Window_Message.prototype.terminateMessage;
         Window_Message.prototype.terminateMessage = function() {
-            addSeenCash(this.phileasGetTag());
+            if (!($gameMessage._nextTexts?.length > 0)) {
+                addSeenCash(this.phileasGetTag());
+            }
             Original_terminateMessage.call(this);
         };
     } else {

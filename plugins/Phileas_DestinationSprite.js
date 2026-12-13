@@ -265,42 +265,58 @@
     const color = parameters["color"] || "#ffffff";
     const outlineColor = parameters["outlineColor"] || "";
     const blendMode = Number(parameters["blendMode"] || 0);
-    const scale = Number(parameters["scale"] || 0);
-    const animation = parseAnimParam(parameters["animation"]);
+    const scale = Math.max(0.01, Number(parameters["scale"]) || 1);
+    const animation = parseAnimParam(parameters["animation"] || "{}");
     
     function parseAnimParam(params) {
         params = JSON.parse(params);
         let anim = {};
-        anim.bounceRate = Number(params["bounceRate"] || 0);
-        anim.minOpacity = Number(params["minOpacity"] || 0);
-        anim.maxOpacity = Number(params["maxOpacity"] || 0);
-        anim.minScale = Number(params["minScale"] || 0);
-        anim.maxScale = Number(params["maxScale"] || 0);
+        anim.bounceRate = Math.max(1, Number(params["bounceRate"] || 20));
+        anim.minOpacity = Number(params["minOpacity"] ?? 16);
+        anim.maxOpacity = Number(params["maxOpacity"] ?? 192);
+        anim.minScale = Number(params["minScale"] ?? 0.15);
+        anim.maxScale = Number(params["maxScale"] ?? 1.50);
         return anim;
     }
 
     function drawSquare(bitmap, size) {
         const side = scale * size;
         const coord = (size - side) / 2;
-        bitmap.clearRect(coord, coord, side, side);
+        bitmap.fillRect(coord, coord, side, side, outlineColor || color);
+        if (outlineColor && side > 2) {
+            bitmap.fillRect(coord + 1, coord + 1, side - 2, side - 2, color);
+        }
     }
 
     function drawFrame(bitmap, size) {
-        drawSquare(bitmap);
-        const side = scale * size - 8;
-        const coord = ((size - side) / 2) + 4;
-        bitmap.clearRect(coord, coord, side, side);
+        drawSquare(bitmap, size);
+        const inside = scale * size - 8;
+        if (inside > 0) {
+            const coord = (size - inside) / 2;
+            bitmap.clearRect(coord, coord, inside, inside);
+        }
     }
 
     function drawCircle(bitmap, diameter) {
         const radius = diameter / 2;
-        bitmap.drawCircle(radius, radius, Math.floor(scale * radius) - 1, color);
+        const outer = Math.max(0.5, scale * radius - 1);
+        bitmap.drawCircle(radius, radius, outer, outlineColor || color);
+        if (outlineColor && outer > 1) {
+            bitmap.drawCircle(radius, radius, outer - 1, color);
+        }
     }
 
     function drawRing(bitmap, diameter) {
         drawCircle(bitmap, diameter);
         const radius = diameter / 2;
-        bitmap.drawCircle(radius, radius, Math.floor(scale * radius) - 4, "clear");
+        const inside = scale * radius - 4;
+        if (inside > 0) {
+            const context = bitmap.context;
+            context.save();
+            context.globalCompositeOperation = "destination-out";
+            bitmap.drawCircle(radius, radius, inside, "#ffffff");
+            context.restore();
+        }
     }
 
     var drawer = null;
@@ -322,11 +338,7 @@
     function drawDestSprite(width, height) {
         const size = Math.min(width, height);
         const bitmap = new Bitmap(size, size);
-        if (outlineColor != "") {
-            bitmap.outlineColor = outlineColor;
-        }
-
-        drawer(bitmap, size);
+        (drawer || drawSquare)(bitmap, size);
         return bitmap;
     }
 

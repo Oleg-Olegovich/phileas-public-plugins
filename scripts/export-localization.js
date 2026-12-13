@@ -81,22 +81,52 @@ for (const file of fs.readdirSync(dataDir)) {
     }
 }
 
-if (updatedFiles.length > 0 || !fs.existsSync(outputJSON)) {
-    const tempFolder = fs.mkdtempSync(path.join(path.dirname(outputJSON), '.localization-export-'));
-    const tempFile = path.join(tempFolder, path.basename(outputJSON));
+function writeChanges(files) {
+    const staged = [];
+    const installed = [];
+    let keepBackups = false;
     try {
-        fs.writeFileSync(tempFile, JSON.stringify(localizationData, null, 2), 'utf8');
-        fs.renameSync(tempFile, outputJSON);
-    } finally {
-        if (fs.existsSync(tempFile)) {
-            fs.unlinkSync(tempFile);
+        for (const { filePath, data } of files) {
+            const directory = fs.mkdtempSync(path.join(path.dirname(filePath), '.localization-export-'));
+            const temporary = path.join(directory, 'updated.json');
+            const backup = fs.existsSync(filePath) ? path.join(directory, 'previous.json') : null;
+            const file = { filePath, directory, temporary, backup };
+            staged.push(file);
+            if (backup) fs.copyFileSync(filePath, backup);
+            fs.writeFileSync(temporary, JSON.stringify(data, null, 2), {
+                encoding: 'utf8',
+                mode: backup ? fs.statSync(filePath).mode : undefined,
+            });
+            if (backup) fs.chmodSync(temporary, fs.statSync(filePath).mode);
         }
-        fs.rmdirSync(tempFolder);
-    }
 
-    for (const { filePath, data } of updatedFiles) {
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+        for (const file of staged) {
+            fs.renameSync(file.temporary, file.filePath);
+            installed.push(file);
+        }
+    } catch (error) {
+        for (const { filePath, backup } of installed.reverse()) {
+            try {
+                if (backup) fs.renameSync(backup, filePath);
+                else fs.unlinkSync(filePath);
+            } catch (restoreError) {
+                keepBackups = true;
+                console.error('Could not restore', filePath, 'from', backup, restoreError);
+            }
+        }
+        throw error;
+    } finally {
+        if (!keepBackups) {
+            for (const { directory } of staged) {
+                fs.rmSync(directory, { recursive: true, force: true });
+            }
+        }
     }
+}
+
+if (updatedFiles.length > 0 || !fs.existsSync(outputJSON)) {
+    // Write the translation file first, so installed map references are valid after an interruption.
+    writeChanges([{ filePath: outputJSON, data: localizationData }, ...updatedFiles]);
 }
 
 console.log('Text export and replacement complete.');

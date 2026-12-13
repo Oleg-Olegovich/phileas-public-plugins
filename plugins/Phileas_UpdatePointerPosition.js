@@ -189,6 +189,6 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        switchPlugin(contents.phileasUpdatePointerPositionIsEnabled || (parameters["isEnabledDefault"] == "true"));
+        switchPlugin(contents.phileasUpdatePointerPositionIsEnabled ?? (parameters["isEnabledDefault"] == "true"));
     };
 })();

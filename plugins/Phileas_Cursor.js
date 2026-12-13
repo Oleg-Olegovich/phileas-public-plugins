@@ -998,29 +998,24 @@
     }
 
     function preloadCursorDataFromMaps() {
-        let preloadCounter = 1;
-
-        const Origin_onDataLoad = DataManager.onLoad;
-        DataManager.onLoad = function(object) {
-            Origin_onDataLoad.call(this, object);
-            if (object.events) {
-                for (let i = 1; i < object.events.length; ++i) {
-                    if (object.events[i]) {
-                        preloadCursorDataFromEvent(object.events[i]);
+        for (const info of $dataMapInfos) {
+            if (!info) continue;
+            const name = "Map" + String(info.id).padStart(3, "0") + ".json";
+            const request = new XMLHttpRequest();
+            request.open("GET", "data/" + name);
+            request.overrideMimeType("application/json");
+            request.onload = () => {
+                if (request.status >= 400) return;
+                try {
+                    const data = JSON.parse(request.responseText ?? request.response);
+                    for (const event of data.events || []) {
+                        if (event) preloadCursorDataFromEvent(event);
                     }
+                } catch (error) {
+                    console.warn("Could not preload cursors from " + name, error);
                 }
-            }
-
-            ++preloadCounter;
-            if (preloadCounter == $dataMapInfos.length) {
-                DataManager.onLoad = Origin_onDataLoad;;
-            }
-        };
-
-        for (let i = 1; i < $dataMapInfos.length; ++i) {
-            if ($dataMapInfos[i]) {
-                DataManager.loadMapData($dataMapInfos[i].id);
-            }
+            };
+            request.send();
         }
     }
 
@@ -1140,7 +1135,7 @@
             setCurrentCursor(battleCursor);
         } else if (menuCursor.CursorPicture != "" && scene instanceof Scene_MenuBase) {
             setCurrentCursor(menuCursor);
-        } else if (setTitleCursor.CursorPicture != "" && scene instanceof Scene_Title) {
+        } else if (titleCursor.CursorPicture != "" && scene instanceof Scene_Title) {
             setCurrentCursor(titleCursor);
         } else {
             setCurrentCursor(defaultCursor);
@@ -1317,12 +1312,13 @@
         const mapY = $gameMap.canvasToMapY(y);
         const events = $gameMap.eventsXy(mapX, mapY);
 
-        if (events.length === 0) {
+        if (events.every(event => event._erased)) {
             changeCursorToBasic();
             return;
         }
 
         for (let i = 0; i < events.length; ++i) {
+            if (events[i]._erased) continue;
             let cursorData = events[i].phileasCursorData;
 
             if (cursorData == undefined) {
@@ -1361,12 +1357,10 @@
         const events = $gameMap.eventsXy(mapX, mapY);
 
         for (let i = 0; i < events.length; ++i) {
-            if (events[i]._erased) {
-                return false;
-            }
+            if (events[i]._erased) continue;
 
             const cursorData = events[i].phileasCursorData;
-            if (cursorData.CursorStartOnClick) {
+            if (cursorData?.CursorStartOnClick) {
                 events[i].start();
                 return true;
             }
@@ -1416,14 +1410,30 @@
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
         defaultCursor = new PhileasCursorData();
-        defaultCursor.setFromJson(contents.phileasDefaultCursor);
+        if (contents.phileasDefaultCursor) {
+            defaultCursor.setFromJson(contents.phileasDefaultCursor);
+        } else {
+            defaultCursor.setFromParams(parameters["defaultCursor"]);
+        }
         battleCursor = new PhileasCursorData();
-        battleCursor.setFromJson(contents.phileasBattleCursor);
+        if (contents.phileasBattleCursor) {
+            battleCursor.setFromJson(contents.phileasBattleCursor);
+        } else {
+            battleCursor.setFromParams(parameters["battleCursor"]);
+        }
         menuCursor = new PhileasCursorData();
-        menuCursor.setFromJson(contents.phileasMenuCursor);
+        if (contents.phileasMenuCursor) {
+            menuCursor.setFromJson(contents.phileasMenuCursor);
+        } else {
+            menuCursor.setFromParams(parameters["menuCursor"]);
+        }
         titleCursor = new PhileasCursorData();
-        titleCursor.setFromJson(contents.phileasTitleCursor);
-        isFrozen = contents.phileasCursorIsFrozen;
+        if (contents.phileasTitleCursor) {
+            titleCursor.setFromJson(contents.phileasTitleCursor);
+        } else {
+            titleCursor.setFromParams(parameters["titleCursor"]);
+        }
+        isFrozen = contents.phileasCursorIsFrozen ?? isFrozenDefault;
         phileasGlobalEventCursorData = {};
         const data = contents.phileasGlobalEventCursorData || {};
         for (const mapId in data) {
@@ -1439,7 +1449,7 @@
             }
         }
 
-        eventCursorsEnabled = contents.eventCursorsEnabled;
+        eventCursorsEnabled = contents.eventCursorsEnabled ?? true;
         changeCursorToBasic();
         if (contents.phileasCursorHidden || false) {
             hide();

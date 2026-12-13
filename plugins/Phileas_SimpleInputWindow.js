@@ -88,7 +88,7 @@
  * @text Keyboard input
  * @type boolean
  * @default true
- * @desc Allows to enter all characters from the keyboard. If keyboard input is disabled, you can input the letter with the Z key and delete it with the X key
+ * @desc Enables physical keyboard input for the selected character set. If keyboard input is disabled, you can input the letter with the Z key and delete it with the X key
  *
  * @arg firstIsUpper
  * @text The first letter is uppercase
@@ -193,7 +193,7 @@
  * @text Keyboard input
  * @type boolean
  * @default true
- * @desc Allows to enter all characters from the keyboard. If keyboard input is disabled, you can input the letter with the Z key and delete it with the X key
+ * @desc Enables physical keyboard input for the selected character set. If keyboard input is disabled, you can input the letter with the Z key and delete it with the X key
  *
  * @arg firstIsUpper
  * @text The first letter is uppercase
@@ -304,13 +304,13 @@
  * @arg additionalKeyMaps
  * @text Дополнительные кнопки
  * @type select[]
- * @option Uppercase
+ * @option Прописные буквы
  * @value uppercase
- * @option Lowercase
+ * @option Строчные буквы
  * @value lowercase
- * @option Digits
+ * @option Цифры
  * @value digits
- * @option Punctuation marks
+ * @option Знаки препинания
  * @value marks
  * @default []
  *
@@ -340,7 +340,7 @@
  * @text Ввод с клавиатуры
  * @type boolean
  * @default true
- * @desc Позволяет вводить все символы с клавиатуры. Если выключен ввод клавиатурой, можно выбирать буквы клавишей Z и удалять клавишей X
+ * @desc Разрешает ввод с физической клавиатуры для выбранного набора символов. Если выключен ввод клавиатурой, можно выбирать буквы клавишей Z и удалять клавишей X
  *
  * @arg firstIsUpper
  * @text Первая заглавная
@@ -409,13 +409,13 @@
  * @arg additionalKeyMaps
  * @text Дополнительные кнопки
  * @type select[]
- * @option Uppercase
+ * @option Прописные буквы
  * @value uppercase
- * @option Lowercase
+ * @option Строчные буквы
  * @value lowercase
- * @option Digits
+ * @option Цифры
  * @value digits
- * @option Punctuation marks
+ * @option Знаки препинания
  * @value marks
  * @default []
  *
@@ -445,7 +445,7 @@
  * @text Ввод с клавиатуры
  * @type boolean
  * @default true
- * @desc Позволяет вводить все символы с клавиатуры. Если выключен ввод клавиатурой, можно выбирать буквы клавишей Z и удалять клавишей X
+ * @desc Разрешает ввод с физической клавиатуры для выбранного набора символов. Если выключен ввод клавиатурой, можно выбирать буквы клавишей Z и удалять клавишей X
  *
  * @arg firstIsUpper
  * @text Первая заглавная
@@ -1131,12 +1131,14 @@ Window_PhileasInput.prototype.keyDownHandler = function(event) {
     }
 
     if (this._isDigits) {
-        let digit = event.keyCode - 48;
-
-        if (digit >= 0 && digit <= 9) {
-            this._addLetter(digit);
+        if (/^[0-9]$/.test(event.key)) {
+            this._addLetter(event.key);
         }
+        return;
+    }
 
+    if (event.key?.length === 1 && this._table.includes(event.key)) {
+        this._addLetter(event.key);
         return;
     }
 

@@ -682,8 +682,10 @@
     var statusTextWidth = Number(parameters["statusTextWidth"]) || 0;
     var optionsWindowMaxVisibleCommands = Number(parameters["optionsWindowMaxVisibleCommands"]) || 0;
     
-    var messageSpeedValue = messageSpeedOption[5];
-    var messageSpeedMinValue = getMinMessageSpeedValue();
+    const namedMessageSpeeds = messageSpeedOption[7]
+        ? Object.keys(messageSpeedOption[6]).map(Number).sort((a, b) => a - b)
+        : [];
+    var messageSpeedValue = normalizeMessageSpeed(messageSpeedOption[5]);
     
     setCustomOptionsDictionaries();
 
@@ -773,7 +775,7 @@
         }
         
         let def = Number(dict["DefaultSpeed"]) || 10;
-        if (def < 1 || def > max + 1) {
+        if (def < 1 || def > max) {
             def = max;
         }
 
@@ -782,15 +784,21 @@
         
         if (dict["SpeedNames"]) {
             try {
-                const speedNamesArray = JSON.parse(dict["SpeedNames"]);
+                const speedNamesArray = typeof dict["SpeedNames"] === "string"
+                    ? JSON.parse(dict["SpeedNames"])
+                    : dict["SpeedNames"];
 
                 if (Array.isArray(speedNamesArray)) {
                     for (let i = 0; i < speedNamesArray.length; ++i) {
-                        const pair = JSON.parse(speedNamesArray[i]);
-                        speedNames[pair.value] = pair.name;
+                        const entry = speedNamesArray[i];
+                        const pair = typeof entry === "string" ? JSON.parse(entry) : entry;
+                        const value = Number(pair.value);
+                        if (Number.isInteger(value) && value >= 1 && value <= max && pair.name) {
+                            speedNames[value] = pair.name;
+                        }
                     }
 
-                    skipSpeedsWithoutNames = dict["SkipSpeedsWithoutNames"] == "true" && speedNamesArray.length > 0;
+                    skipSpeedsWithoutNames = dict["SkipSpeedsWithoutNames"] == "true" && Object.keys(speedNames).length > 0;
                 }
             } catch {
                 throw new Error("Couldn't parse the 'Speed names' parameter. Fix the Phileas_OptionsManager plugin parameters.");
@@ -800,12 +808,12 @@
         return [dict["AddMessageSpeed"] == "true", dict["MessageSpeedOptionName"], pos, dict["Remember"] == "true", max, def, speedNames, skipSpeedsWithoutNames];
     }
 
-    function getMinMessageSpeedValue() {
-        if (!messageSpeedOption[7]) {
-            return 1;
+    function normalizeMessageSpeed(value) {
+        const speed = getClamp(Number(value) || messageSpeedOption[5], 1, messageSpeedOption[4]);
+        if (namedMessageSpeeds.length > 0) {
+            return namedMessageSpeeds.find(named => named >= speed) ?? namedMessageSpeeds.at(-1);
         }
-
-        return Object.entries(messageSpeedOption[6]).sort(([,a], [,b]) => a - b)[0][0];
+        return speed;
     }
 
     function parseAlwaysDashOption(par) {
@@ -877,25 +885,23 @@
     };
 
     Window_Options.prototype.updateMessageSpeed = function(offset, wrap) {
-        messageSpeedValue += offset;
-
-        if (messageSpeedValue > (messageSpeedOption[4]) && wrap) {
-            messageSpeedValue = messageSpeedMinValue;
-        } else {
-            messageSpeedValue = getClamp(messageSpeedValue, messageSpeedMinValue, messageSpeedOption[4]);
+        if (namedMessageSpeeds.length > 0) {
+            const index = namedMessageSpeeds.indexOf(messageSpeedValue) + offset;
+            messageSpeedValue = wrap && index >= namedMessageSpeeds.length
+                ? namedMessageSpeeds[0]
+                : namedMessageSpeeds[getClamp(index, 0, namedMessageSpeeds.length - 1)];
+            return;
         }
+        const nextSpeed = messageSpeedValue + offset;
+        messageSpeedValue = wrap && nextSpeed > messageSpeedOption[4]
+            ? 1
+            : getClamp(nextSpeed, 1, messageSpeedOption[4]);
     };
     
     Window_Options.prototype.changeMessageSpeed = function(symbol, forward, wrap) {
         const offset = (forward ? 1 : -1);
         this.updateMessageSpeed(offset, wrap);
 
-        if (messageSpeedOption[7]) {
-            while (!messageSpeedOption[6][messageSpeedValue]) {
-                this.updateMessageSpeed(offset, wrap);
-            }
-        }
-        
         this.changeValue("messageSpeedVolume", messageSpeedValue);
     };
     
@@ -1187,7 +1193,7 @@
         }
         
         if (config.messageSpeed != undefined) {
-            messageSpeedValue = config.messageSpeed;
+            messageSpeedValue = normalizeMessageSpeed(config.messageSpeed);
         }
         
         ConfigManager["windowWidth"] = config.screenWidth || $dataSystem.advanced.screenWidth;
@@ -1230,18 +1236,29 @@
         Origin_SceneBoot_resizeScreen.call(this);
     };
     
+    function applyCustomOptions(rememberSaveValue) {
+        for (let tag in customOptions) {
+            let opt = customOptions[tag];
+            const value = ConfigManager[tag];
+            const target = opt[0] ? $gameSwitches : $gameVariables;
+            if (value !== undefined) {
+                target.setValue(opt[1], value);
+            } else if (rememberSaveValue) {
+                ConfigManager[tag] = target.value(opt[1]);
+            }
+        }
+    }
+
     const Origin_createGameObjects = DataManager.createGameObjects;
     DataManager.createGameObjects = function() {
         Origin_createGameObjects.call(this);
-        for (let tag in customOptions) {
-            let opt = customOptions[tag];
-            if (opt[0] === true) {
-                $gameSwitches.setValue(opt[1], ConfigManager[tag]);
-            }
-            else {
-                $gameVariables.setValue(opt[1], ConfigManager[tag]);
-            }
-        }
+        applyCustomOptions(false);
+    };
+
+    const Origin_extractSaveContents = DataManager.extractSaveContents;
+    DataManager.extractSaveContents = function(contents) {
+        Origin_extractSaveContents.call(this, contents);
+        applyCustomOptions(true);
     };
 
     const Origin_updateShowFast = Window_Message.prototype.updateShowFast;

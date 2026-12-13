@@ -105,11 +105,18 @@
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
 
-    const Origin_Game_CharacterBase_opacity = Game_CharacterBase.prototype.opacity;
-    Game_CharacterBase.prototype.opacity = function() {
-        return $eventSpritesVisible
-            ? Origin_Game_CharacterBase_opacity.call(this)
-            : 0;
+    const Origin_Sprite_Character_updateVisibility = Sprite_Character.prototype.updateVisibility;
+    Sprite_Character.prototype.updateVisibility = function() {
+        Origin_Sprite_Character_updateVisibility.call(this);
+        if (!$eventSpritesVisible && this._character instanceof Game_Event) {
+            this.visible = false;
+        }
+    };
+
+    const Origin_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        Origin_setupNewGame.call(this);
+        showAllEventSpritesByCommand();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;

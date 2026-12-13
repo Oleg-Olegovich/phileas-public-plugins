@@ -225,7 +225,7 @@
  * @help
  * 
  * Плагин меняет визуальный вид окон сохранений и загрузки.
- * При разработке вдохновлялся стандартным UI движка RenPy.
+ * Оформление основано на стандартном интерфейсе Ren'Py.
  * 
  * Плагин не предоставляет команд,
  * настраивайте его с помощью параметров.
@@ -233,10 +233,10 @@
  *-----------------------------------------------------------------------------
  * УСТАНОВКА
  * 
- * Для работы плагина необходимо установить Phileas`s File Manager:
+ * Для работы плагина необходимо установить Phileas' File Manager:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_FileManager.js
  * Этот плагин необходим для сохранения и загрузки скриншотов.
- * В менеджере плагинов расположите  Phileas`s File Manager выше Phileas`s Novel Style Save Window.
+ * В менеджере плагинов расположите Phileas' File Manager выше Phileas' Novel Style Save Window.
  * 
  *-----------------------------------------------------------------------------
  *
@@ -265,7 +265,7 @@
 // MY CODE
  
  //-----------------------------------------------------------------------------
- // Constatns
+ // Constants
  
     const $screenshotFolder = "img/saves/";
     
@@ -300,71 +300,69 @@
  //-----------------------------------------------------------------------------
  // Main
  
-    function getFileName(savefileId) {
-        return $screenshotFolder + savefileId + ".png";
+    function getFileName(savefileId, info) {
+        const version = info?.phileasScreenshotVersion === 2 ? "-" + info.timestamp : "";
+        return $screenshotFolder + savefileId + version + ".png";
     }
  
-    function getCropBitmapX(width) {
+    function getCropBitmapX(width, cropWidth = $screenshotSettings.width) {
         switch ($screenshotSettings.anchorX) {
            case "left":
               return 0;
            case "right":
-              return width - $screenshotSettings.width;
+              return width - cropWidth;
            case "middle":
            default:
-              return (width - $screenshotSettings.width) / 2;
+              return (width - cropWidth) / 2;
         }
     }
  
-    function getCropBitmapY(height) {
-        switch ($screenshotSettings.anchorX) {
+    function getCropBitmapY(height, cropHeight = $screenshotSettings.height) {
+        switch ($screenshotSettings.anchorY) {
            case "top":
               return 0;
            case "bottom":
-              return height - $screenshotSettings.height;
+              return height - cropHeight;
            case "middle":
            default:
-              return (height - $screenshotSettings.height) / 2;
+              return (height - cropHeight) / 2;
         }
     }
  
-    function getScreenshotBitmap() {
-        const bitmap = SceneManager._backgroundBitmap;
- 
-        const startX = getCropBitmapX(bitmap.width);
-        const startY = getCropBitmapY(bitmap.height);
- 
-        const cropBitmap = new Bitmap($screenshotSettings.width, $screenshotSettings.height);
-        cropBitmap.blt(bitmap, startX, startY, $screenshotSettings.width, $screenshotSettings.height, 0, 0);
- 
-        return cropBitmap;
-    }
- 
-    function scaleBitmap(bitmap, newWidth, newHeight) {
-        const result = new Bitmap(newWidth, newHeight);
-        const ctx = result.canvas.getContext("2d");
-        ctx.drawImage(bitmap.canvas, 0, 0, newWidth, newHeight);
-        return result;
-    }
- 
-    async function saveScreenshot(savefileId) {
-        const fileName = getFileName(savefileId);
-        const bitmap   = getScreenshotBitmap();
-        const width = bitmap.width * ($windowItemSizes.height / bitmap.height);
-        const scaledBitmap = scaleBitmap(bitmap, width, $windowItemSizes.height);
-        const dataURL  = scaledBitmap.canvas.toDataURL("image/png");
-        const base64   = dataURL.split(",")[1];
-    
-        if (Utils.isNwjs()) {
-            const buffer = Buffer.from(base64, "base64");
-            await Phileas_FileManager.writeFile(fileName, buffer);
-        } else {
-            await Phileas_FileManager.writeFile(fileName, dataURL);
+    function captureScreenshot() {
+        const onMap = SceneManager._scene instanceof Scene_Map;
+        const bitmap = onMap ? SceneManager.snap() : SceneManager.backgroundBitmap();
+        if (!bitmap?.width || !bitmap.height) return null;
+
+        let thumbnail;
+        try {
+            const cropWidth = Math.max(1, Math.min(bitmap.width, $screenshotSettings.width));
+            const cropHeight = Math.max(1, Math.min(bitmap.height, $screenshotSettings.height));
+            const height = Math.max(1, $windowItemSizes?.height ?? cropHeight);
+            const width = Math.max(1, Math.round(cropWidth * height / cropHeight));
+            thumbnail = new Bitmap(width, height);
+            thumbnail.blt(bitmap, getCropBitmapX(bitmap.width, cropWidth),
+                getCropBitmapY(bitmap.height, cropHeight), cropWidth, cropHeight, 0, 0, width, height);
+            return thumbnail.canvas.toDataURL("image/png");
+        } finally {
+            thumbnail?.destroy();
+            if (onMap) bitmap.destroy();
         }
     }
- 
-    function loadScreenshot(savefileId) {
-        return Bitmap.load(getFileName(savefileId));
+
+    async function saveScreenshot(savefileId, info, dataURL, previousInfo) {
+        const fileName = getFileName(savefileId, info);
+        const data = Utils.isNwjs() ? Buffer.from(dataURL.split(",")[1], "base64") : dataURL;
+        await Phileas_FileManager.writeFile(fileName, data);
+        if (previousInfo) {
+            const previousName = getFileName(savefileId, previousInfo);
+            if (previousName !== fileName) await Phileas_FileManager.removeFile(previousName);
+        }
+    }
+
+    function loadScreenshot(savefileId, info) {
+        const fileName = getFileName(savefileId, info);
+        return Phileas_FileManager.fileExistsSync(fileName) ? Bitmap.load(fileName) : null;
     }
 
     function getWindowItemSizes() {
@@ -507,13 +505,9 @@
     };
  
     Window_SavefileList.prototype.drawScreenshotBitmap = function(bitmap, rect) {
-        const height = rect.height;
-        const width = bitmap.width * (height / bitmap.height);
-
-        const scaledBitmap = scaleBitmap(bitmap, width, height);
-        const dw = Math.min(width, rect.width);
-        const dh = Math.min(width, rect.height);
-        this.contents.blt(scaledBitmap, 0, 0, width, height, rect.x, rect.y, dw, dh);
+        const scale = Math.min(rect.width / bitmap.width, rect.height / bitmap.height);
+        this.contents.blt(bitmap, 0, 0, bitmap.width, bitmap.height, rect.x, rect.y,
+            Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
     };
  
     Window_SavefileList.prototype.screenshotScale = function() {
@@ -541,7 +535,7 @@
  // Scenes
  
     Scene_File.prototype.maxPageCount = function() {
-        return Math.ceil($windowSettings.maxSaveFiles / this._listWindow.maxPageItems());
+        return Math.max(1, Math.ceil(this._listWindow.phileasTotalItems() / this._listWindow.maxPageItems()));
     };
  
     Scene_File.prototype.clearPageButtons = function() {
@@ -557,7 +551,7 @@
  
         const buttonSize = $windowSettings.pageButtonSize;
         const margin = $windowSettings.pageButtonMargin;
-        const spaceForNumbers = this._cancelButton.x - 2 * buttonSize - margin * 3;
+        const spaceForNumbers = (this._cancelButton?.x ?? Graphics.boxWidth) - 2 * buttonSize - margin * 3;
         const buttonsCount = Math.floor(spaceForNumbers / (buttonSize + margin));
         
         const half = Math.floor(buttonsCount / 2);
@@ -589,19 +583,21 @@
     };
  
     Scene_File.prototype.setPage = function(page) {
-        const max = this.maxPageCount() - 1;
-        $page = page.clamp(0, max);
-        this._listWindow.refresh();
+        $page = page.clamp(0, this.maxPageCount() - 1);
+        const list = this._listWindow;
+        list.refresh();
+        const index = list.maxItems() - 1;
+        list.select(index < 0 ? -1 : list.index().clamp(0, index));
     };
- 
+
     Scene_File.prototype.initializePage = function() {
-        const fileId = DataManager.latestSavefileId() - ($gameSystem.isAutosaveEnabled() ? 0 : 1);
-        const itemsPerPage = this._listWindow.maxPageItems();
-        const pageId = Math.floor(fileId / itemsPerPage);
-        this.setPage(pageId);
-        const startIndex = $page * itemsPerPage;
-        const index = fileId - startIndex;
-        this._listWindow.selectSavefile(index);
+        const list = this._listWindow;
+        const index = Math.max(0, list.savefileIdToIndex(this.firstSavefileId()));
+        const perPage = list.maxPageItems();
+        this.setPage(Math.floor(index / perPage));
+        if (list.maxItems() > 0) {
+            list.select(Math.min(index - $page * perPage, list.maxItems() - 1));
+        }
     };
 
  
@@ -679,15 +675,17 @@
         this.changePaintOpacity(this.isEnabled(savefileId));
  
         if (info) {
-            const bitmap = loadScreenshot(savefileId);
-            if (bitmap.isReady()) {
-                this.drawContents(bitmap, info, rect);
-            } else {
-                this.drawContents(null, info, rect);
+            const bitmap = loadScreenshot(savefileId, info);
+            this.drawContents(bitmap?.isReady() ? bitmap : null, info, rect);
+            if (bitmap && !bitmap.isReady()) {
                 bitmap.addLoadListener(() => {
-                    if (this.isCurrentPage(index)) {
+                    if (this.contents && !this.destroyed && this.isCurrentPage(index) &&
+                        DataManager.savefileInfo(savefileId)?.timestamp === info.timestamp) {
+                        this.clearItem(rectIndex);
+                        this.drawItemBackground(rectIndex);
                         this.changePaintOpacity(this.isEnabled(savefileId));
-                        this.drawScreenshotBitmap(bitmap, rect);
+                        this.drawContents(bitmap, info, rect);
+                        this.drawTitleSafe(savefileId, rect);
                     }
                 });
             }
@@ -710,19 +708,31 @@
         }
     };
  
+    Window_SavefileList.prototype.phileasTotalItems = Window_SavefileList.prototype.maxItems;
+
+    Window_SavefileList.prototype.maxItems = function() {
+        return Math.max(0, Math.min(this.maxPageItems(), this.phileasTotalItems() - $page * this.maxPageItems()));
+    };
+
+    Window_SavefileList.prototype.maxCols = function() {
+        return $windowSettings.columns;
+    };
+
     Window_SavefileList.prototype.drawAllItems = function() {
-        const itemsPerPage = this.maxPageItems();
-        const startIndex = $page * itemsPerPage;
- 
-        for (let i = 0; i < itemsPerPage; ++i) {
-           const index = startIndex + i;
-           if (index < this.maxItems()) {
-              this.drawItemBackground(i);
-              this.drawItem(index, i);
-           }
+        for (let i = 0; i < this.maxItems(); i++) {
+            this.drawItemBackground(i);
+            this.drawItem($page * this.maxPageItems() + i, i);
         }
     };
- 
+
+    Window_SavefileList.prototype.redrawItem = function(index) {
+        if (index >= 0 && index < this.maxItems()) {
+            this.clearItem(index);
+            this.drawItemBackground(index);
+            this.drawItem($page * this.maxPageItems() + index, index);
+        }
+    };
+
     Window_SavefileList.prototype.maxPageItems = function() {
         return $windowSettings.rows * $windowSettings.columns;
     };
@@ -730,8 +740,8 @@
     Window_SavefileList.prototype.savefileId = function() {
         const itemsPerPage = this.maxPageItems();
         const startIndex = $page * itemsPerPage;
-        const index = startIndex + this.index();
-        return this.indexToSavefileId(index);
+        const index = this.index();
+        return index >= 0 && index < this.maxItems() ? this.indexToSavefileId(startIndex + index) : -1;
     };
  
     Window_SavefileList.prototype.smoothScrollDown = function(n) {
@@ -755,12 +765,6 @@
     Scene_Map.prototype.callMenu = function() {
         SceneManager.snapForBackground();
         Origin_Scene_Map_callMenu.call(this);
-    };
- 
-    const Origin_Scene_Base_executeSave = Scene_Base.prototype.executeAutosave;
-    Scene_Base.prototype.executeAutosave = async function() {
-        await saveScreenshot(0);
-        Origin_Scene_Base_executeSave.call(this);
     };
  
     const Origin_Scene_File_initialize = Scene_File.prototype.initialize;
@@ -846,12 +850,32 @@
         this._autosave = autosave;
     };
  
-    const Origin_Scene_Save_executeSave = Scene_Save.prototype.executeSave;
-    Scene_Save.prototype.executeSave = async function(savefileId) {
-        await saveScreenshot(savefileId);
-        Origin_Scene_Save_executeSave.call(this, savefileId);
+    const Origin_makeSavefileInfo = DataManager.makeSavefileInfo;
+    DataManager.makeSavefileInfo = function() {
+        const info = Origin_makeSavefileInfo.call(this);
+        info.phileasScreenshotVersion = 2;
+        return info;
     };
- 
+
+    const Origin_saveGame = DataManager.saveGame;
+    DataManager.saveGame = async function(savefileId) {
+        const previous = this.savefileInfo(savefileId);
+        let screenshot;
+        try {
+            screenshot = captureScreenshot();
+        } catch (error) {
+            console.warn("Could not capture the save preview:", error);
+        }
+
+        const result = await Origin_saveGame.call(this, savefileId);
+        const info = this.savefileInfo(savefileId);
+        if (screenshot && info) {
+            saveScreenshot(savefileId, info, screenshot, previous)
+                .catch(error => console.warn("Could not store the save preview:", error));
+        }
+        return result;
+    };
+
     DataManager.maxSavefiles = function() {
         return $windowSettings.maxSaveFiles;
     };

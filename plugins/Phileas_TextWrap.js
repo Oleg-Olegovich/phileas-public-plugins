@@ -239,7 +239,7 @@
             wrapWindow.resetFontSettings();
             let currentWidth = wrapWindow.phileasGetTextWidth(textSizeStepToTag(previousTextSizeSteps) + line, rect.x, rect.y, rect.width);
 
-            if (currentWidth > rect.width) {
+            if (currentWidth > rect.width && line !== word) {
                 result += "\n";
                 ++lines;
 

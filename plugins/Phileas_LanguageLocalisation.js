@@ -670,15 +670,15 @@
  * 
  * @param onText
  * @parent coreTexts
- * @text ON text
+ * @text Текст для "Включено"
  * @desc Значение опции "Включено". Может быть переводимым текстом ${<текстовый код>}
  * @type string
  * @default ON
  * 
  * @param offText
  * @parent coreTexts
- * @text OFF text
- * @desc Значение опции "Выключено. Может быть переводимым текстом ${<текстовый код>}
+ * @text Текст для "Выключено"
+ * @desc Значение опции "Выключено". Может быть переводимым текстом ${<текстовый код>}
  * @type string
  * @default OFF
  * 
@@ -719,13 +719,16 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     var $languageSelectionTextPadding = Number($parameters["languageSelectionTextPadding"]);
 
     var $languageData = {};
+    let currentLanguageIndex = 0;
+    let requestedLanguageIndex = null;
+    let languageRequest = 0;
 
 
 //-----------------------------------------------------------------------------
 // Data loading
 
     function loadLanguages() {
-        let langs = JSON.parse($parameters["languages"]);
+        let langs = JSON.parse($parameters["languages"] || "[]");
 
         for (var i = 0; i < langs.length; ++i) {
             langs[i] = JSON.parse(langs[i]);
@@ -735,97 +738,92 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         return langs;
     }
 
+    function isLanguageIndex(index) {
+        return Number.isInteger(index) && index >= 0 && index < $languages.length;
+    }
+
     function loadFiles() {
-        const dir = `${FOLDER}/${$languages[0].code}`;
-        const filesList = Phileas_FileManager.getFilesInDirectory(dir);
-        const result = [];
+        if (!$languages.length) return [];
+        const dir = FOLDER + "/" + $languages[0].code;
+        const files = globalThis.Phileas_FileManager?.getFilesInDirectory(dir) ?? [];
+        return [MAIN_FILE, ...files.filter(name => name.endsWith(".json") && name !== MAIN_FILE + ".json")
+            .map(name => name.slice(0, -5))];
+    }
 
-        for (let i = 0; i < filesList.length; ++i) {
-            const index = filesList[i].lastIndexOf(".");
-
-            if (index == -1 || filesList[i].slice(index + 1) != "json") {
-                continue;
+    async function setLanguage(id, save = true) {
+        if (!isLanguageIndex(id)) return false;
+        const request = ++languageRequest;
+        requestedLanguageIndex = id;
+        try {
+            const data = await loadLanguageFiles($languages[id]);
+            if (request !== languageRequest) return false;
+            $languageData = data;
+            currentLanguageIndex = id;
+            if (save) {
+                ConfigManager.phileasLanguageIndex = id;
+                ConfigManager.save();
             }
-
-            result.push(filesList[i].slice(0, index));
+            return true;
+        } catch (error) {
+            if (request === languageRequest) console.error("Could not load language " + $languages[id].code, error);
+            return false;
+        } finally {
+            if (request === languageRequest) requestedLanguageIndex = null;
         }
-        
-        const mainIndex = result.indexOf(MAIN_FILE);
-        result[mainIndex] = result[0];
-        result[0] = MAIN_FILE;
-
-        return result;
     }
 
-    function setLanguage(id, nextFunction = () => {}, ...args) {
-        ConfigManager.phileasLanguageIndex = id;
-        ConfigManager.save();
-        loadLanguageData(nextFunction, ...args);
-    }
-
-    function loadLanguageData(nextFunction = () => {}, ...args) {
-        $languageData = {};
-        const result = loadLanguageFiles();
-        result.then(_ => nextFunction(...args));
+    async function loadLanguageData(nextFunction = () => {}) {
+        if (await setLanguage(currentLanguageIndex, false)) nextFunction();
     }
 
     function loadLanguageFile(url) {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open("GET", url, true);
+            xhr.timeout = 15000;
             xhr.onload = () => {
-                if (xhr.status >= 200 && xhr.status < 300) {
+                if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.response)) {
                     resolve({ response: xhr.response });
                 } else {
-                    reject(`Error loading file: ${url}, Status: ${xhr.status}`);
+                    reject(new Error("Error loading " + url + ": " + xhr.status));
                 }
             };
-            xhr.onerror = () => reject(`Network error loading file: ${url}`);
+            xhr.onerror = xhr.ontimeout = () => reject(new Error("Could not read " + url));
             xhr.send();
         });
     }
-    
-    async function loadLanguageFiles() {
-        try {
-            const language = getCurrentLanguage();
-            const results = await Promise.all($files.map(file =>
-                loadLanguageFile(`${FOLDER}/${language.code}/${file}.json`)));
-            $languageData = JSON.parse(results[0].response);
 
-            for (let i = 1; i < results.length; ++i) {
-                const path = $files[i].split("/");
-                let lastDict = $languageData;
-    
-                for (let i = 0; i + 1 < path.length; ++i) {
-                    if (!lastDict[path[i]]) {
-                        lastDict[path[i]] = {};
-                    }
-                    lastDict = lastDict[path[i]];
-                }
-    
-                const value = JSON.parse(results[i].response);
-                lastDict[path[path.length - 1]] = value;
-            }
-        } catch (error) {
-            console.error(error);
-            throw new Error("Failed to load language file");
+    async function loadLanguageFiles(language) {
+        const results = await Promise.all($files.map(file =>
+            loadLanguageFile(FOLDER + "/" + language.code + "/" + file + ".json")));
+        const data = JSON.parse(results[0].response);
+        if (!data || Array.isArray(data) || typeof data !== "object") {
+            throw new Error("main.json must contain a JSON object.");
         }
+
+        for (let i = 1; i < results.length; i++) {
+            const parts = $files[i].split("/");
+            let parent = data;
+            for (const part of parts.slice(0, -1)) {
+                if (!Object.prototype.hasOwnProperty.call(parent, part)) {
+                    Object.defineProperty(parent, part, { value: {}, enumerable: true, writable: true, configurable: true });
+                }
+                parent = parent[part];
+            }
+            Object.defineProperty(parent, parts[parts.length - 1], {
+                value: JSON.parse(results[i].response), enumerable: true, writable: true, configurable: true
+            });
+        }
+        return data;
     }
 
 //-----------------------------------------------------------------------------
 // Main (getters)
 
     function getText(originalText) {
-        const regex = /\${([\w|\.\[\]0-9]+)}/gm;
-        let regexParts;
-        let newText = originalText;
-
-        while ((regexParts = regex.exec(originalText)) != null) {
-            const langData = getLanguageData($languageData, regexParts[1]);
-            newText = newText.replace(regexParts[0], langData);
-        }
-
-        return newText;
+        return typeof originalText === "string"
+            ? originalText.replace(/\$\{([\w.|\[\]]+)\}/g, (_, code) => getLanguageData($languageData, code))
+            : originalText;
     }
 
     function getLanguageData(data, textCode) {
@@ -841,7 +839,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const dictI = textCode.indexOf(".");
 
         if (arrayI == -1 && dictI == -1) {
-            if (data.hasOwnProperty(textCode)) {
+            if (Object.prototype.hasOwnProperty.call(data, textCode)) {
                 return data[textCode];
             }
     
@@ -854,7 +852,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 
         const key = textCode.substring(0, dictI);
 
-        if (!data.hasOwnProperty(key)) {
+        if (!Object.prototype.hasOwnProperty.call(data, key)) {
             return textCode;
         }
 
@@ -867,7 +865,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const key = textCode.substring(0, arrayI);
 
         if (key != "") {
-            if (!data.hasOwnProperty(key)) {
+            if (!Object.prototype.hasOwnProperty.call(data, key)) {
                 return textCode;
             }
 
@@ -891,24 +889,24 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function getCurrentLanguageIndex() {
-        return ConfigManager.phileasLanguageIndex || 0;
+        return currentLanguageIndex;
     }
 
     function getPreviousLanguageIndex() {
-        return (ConfigManager.phileasLanguageIndex + $languages.length - 1) % $languages.length;
+        return ((requestedLanguageIndex ?? currentLanguageIndex) + $languages.length - 1) % $languages.length;
     }
 
     function getNextLanguageIndex() {
-        return (ConfigManager.phileasLanguageIndex + 1) % $languages.length;
+        return ((requestedLanguageIndex ?? currentLanguageIndex) + 1) % $languages.length;
     }
 
     function getCurrentLanguage() {
         const index = getCurrentLanguageIndex();
-        return $languages[index];
+        return $languages[index] ?? { code: "", label: "" };
     }
 
     function getLabel(index) {
-        return $languages[index].label;
+        return $languages[index]?.label ?? "";
     }
 
     function getCurrentFontName() {
@@ -966,13 +964,9 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function getLocalizationImageFolder(folder, filename) {
-        const languageId = getCurrentLanguageIndex();
-
-        if (languageId == 0) {
-            return folder;
-        }
-
-        const newFolder = folder + getCurrentLanguage().code + "/";
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return folder;
+        const newFolder = folder + code + "/";
 
         return Phileas_FileManager.fileExistsSync(newFolder + filename)
             ? newFolder
@@ -980,13 +974,9 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function getLocalizationAudioFolder(folder, filename) {
-        const languageId = getCurrentLanguageIndex();
-
-        if (languageId == 0) {
-            return folder;
-        }
-
-        const newFolder = folder + getCurrentLanguage().code + "/";
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return folder;
+        const newFolder = folder + code + "/";
 
         return Phileas_FileManager.fileExistsSync("audio/" + newFolder + filename)
             ? newFolder
@@ -994,16 +984,13 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function getLocalizationMovieSrc(src) {
-        const languageId = getCurrentLanguageIndex();
-
-        if (languageId == 0) {
-            return src;
-        }
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return src;
 
         const id = src.indexOf("/");
         const dir = src.substring(0, id + 1);
         const file = src.substring(id);
-        const newSrc = dir + getCurrentLanguage().code + file;
+        const newSrc = dir + code + file;
 
         return Phileas_FileManager.fileExistsSync(newSrc)
             ? newSrc
@@ -1291,9 +1278,9 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     });
     PluginManager.registerCommand("Phileas_LanguageLocalisation", "importFromXlsx", runImportFromXlsx);
 
-    function setLanguageByCommand(params) {
+    async function setLanguageByCommand(params) {
         const id = Number(params["id"]);
-        setLanguage(id);
+        if (await setLanguage(id)) updateGameTitle();
     }
 
 
@@ -1342,10 +1329,15 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 
         for (let i = 0; i < $languages.length; ++i) {
             this._commandWindow.setHandler(i, () => {
-                setLanguage(i, () => {
-                    updateGameTitle();
-                    this._commandWindow.close();
-                    this.popScene();
+                setLanguage(i).then(changed => {
+                    if (changed) {
+                        updateGameTitle();
+                        this._commandWindow.close();
+                        this.popScene();
+                    } else {
+                        SoundManager.playBuzzer();
+                        this._commandWindow.activate();
+                    }
                 });
             });
         }
@@ -1491,27 +1483,41 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 //-----------------------------------------------------------------------------
 // Scenes
 
+    const Origin_Scene_Boot_isReady = Scene_Boot.prototype.isReady;
+    Scene_Boot.prototype.isReady = function() {
+        if (!Origin_Scene_Boot_isReady.call(this)) return false;
+        if (!this._phileasLanguageInit) {
+            this._phileasLanguageInit = initializeBootLanguage(this).catch(error => {
+                console.error("Could not initialize localization:", error);
+            }).finally(() => { this._phileasLanguageReady = true; });
+        }
+        return !!this._phileasLanguageReady;
+    };
+
+    async function initializeBootLanguage(scene) {
+        await globalThis.Phileas_FileManager?.cacheReady;
+        $files = loadFiles();
+        if (!$languages.length) return;
+
+        const test = DataManager.isBattleTest() || DataManager.isEventTest();
+        const saved = Number(ConfigManager.phileasLanguageIndex);
+        const hasSaved = ConfigManager.phileasLanguageIndex != null && isLanguageIndex(saved);
+        const index = test || !hasSaved ? 0 : saved;
+        scene._phileasChooseLanguage = !test && !hasSaved && $openLanuageSelectionMenu;
+        const loaded = await setLanguage(index, false) || (index !== 0 && await setLanguage(0, false));
+        if (loaded && !test && !scene._phileasChooseLanguage && ConfigManager.phileasLanguageIndex !== currentLanguageIndex) {
+            ConfigManager.phileasLanguageIndex = currentLanguageIndex;
+            ConfigManager.save();
+        }
+    }
+
     const Origin_Scene_Boot_start = Scene_Boot.prototype.start;
     Scene_Boot.prototype.start = function() {
-        $files = loadFiles();
-
-        const startGame = () => {
-            updateGameTitle();
-            Origin_Scene_Boot_start.call(this);
-        };
-
-        if (DataManager.isBattleTest() || DataManager.isEventTest()) {
-            ConfigManager.phileasLanguageIndex = 0;
-            loadLanguageData(startGame);
-        } else if (ConfigManager.phileasLanguageIndex != undefined) {
-            loadLanguageData(startGame);
-        } else if ($openLanuageSelectionMenu) {
-            Origin_Scene_Boot_start.call(this);
-            const nextScene = SceneManager._nextScene.constructor;
+        Origin_Scene_Boot_start.call(this);
+        const next = SceneManager._nextScene?.constructor;
+        if (this._phileasChooseLanguage && next) {
             SceneManager.goto(Scene_LanguageSelection);
-            SceneManager.prepareNextScene(nextScene);
-        } else {
-            setLanguage(0, startGame);
+            SceneManager.prepareNextScene(next);
         }
     };
 
@@ -1574,8 +1580,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getNextLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getNextLanguageIndex());
         } else {
             Origin_Window_Options_processOk.call(this);
         }
@@ -1586,8 +1591,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getNextLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getNextLanguageIndex());
         } else {
             Origin_Window_Options_cursorRight.call(this);
         }
@@ -1598,15 +1602,15 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getPreviousLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getPreviousLanguageIndex());
         } else {
             Origin_Window_Options_cursorLeft.call(this);
         }
     };
 
-    Window_Options.prototype.phileasRefreshLanguage = function() {
-        loadLanguageData(() => {
+    Window_Options.prototype.phileasRefreshLanguage = function(index) {
+        setLanguage(index).then(changed => {
+            if (!changed) return;
             this.resetFontSettings();
             updateGameTitle();
             if (SceneManager._scene._optionsWindow) {

@@ -142,7 +142,8 @@
     var parameters = PluginManager.parameters("Phileas_PartyFormationController");
     var enableSwitch = parameters["enableSwitch"] || 0;
     var saveState = parameters["saveState"] == "true";
-    var lockedPositions = JSON.parse(parameters["defaultLock"]).map(element => parseInt(element, 10));
+    const defaultLockedPositions = JSON.parse(parameters["defaultLock"] || "[]").map(Number);
+    var lockedPositions = defaultLockedPositions.slice();
     var enable = false;
 
     PluginManager.registerCommand("Phileas_PartyFormationController", "enablePartyFormationController", enablePartyFormationController);
@@ -167,6 +168,7 @@
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
         enable = false;
+        lockedPositions = defaultLockedPositions.slice();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -174,6 +176,7 @@
         let contents = Origin_makeSaveContents.call(this);
         if (saveState) {
             contents.phileasEnablePartyFormationController = enable;
+            contents.phileasPartyFormationLockedPositions = lockedPositions.slice();
         }
             
         return contents;
@@ -182,17 +185,18 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            enable = contents.phileasEnablePartyFormationController || false;
-        }
+        enable = saveState && contents.phileasEnablePartyFormationController === true;
+        const savedPositions = contents.phileasPartyFormationLockedPositions;
+        lockedPositions = saveState && Array.isArray(savedPositions)
+            ? savedPositions.slice()
+            : defaultLockedPositions.slice();
     };
     
     const Origin_isCurrentItemEnabled= Window_MenuStatus.prototype.isCurrentItemEnabled;
     Window_MenuStatus.prototype.isCurrentItemEnabled = function() {
-        if ((enable || enableSwitch > 0 && $gameSwitches.value(enableSwitch) == true)
+        if (this._formationMode && (enable || enableSwitch > 0 && $gameSwitches.value(enableSwitch) == true)
             && lockedPositions.includes(this.index() + 1) === true) {
             
-            SoundManager.playBuzzer();
             return false;
         }
     
