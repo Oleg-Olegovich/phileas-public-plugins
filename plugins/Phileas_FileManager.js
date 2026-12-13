@@ -315,9 +315,11 @@ Phileas_FileManager.loadCache = async function() {
     if (Utils.isNwjs()) {
         return;
     }
- 
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-        const response = await fetch(Phileas_FileManager._stampFile);
+        const response = await fetch(Phileas_FileManager._stampFile, { signal: controller.signal });
 
         if (!response.ok) {
             throw new Error(`${Phileas_FileManager._stampFile} not found`);
@@ -327,6 +329,8 @@ Phileas_FileManager.loadCache = async function() {
         console.log("Phileas_FileManager: cache loaded");
     } catch (error) {
         console.error("Phileas_FileManager: cache loading failed", error);
+    } finally {
+        clearTimeout(timeout);
     }
 };
 
@@ -618,7 +622,7 @@ Phileas_FileManager.importSaveFile = function() {
 Phileas_FileManager.importSaveFileWeb = Phileas_FileManager.importSaveFile;
 Phileas_FileManager.importSaveFileAndroid = Phileas_FileManager.importSaveFile;
 
-Phileas_FileManager.scanFileSystem();
+Phileas_FileManager.scanFileSystem().catch(error => console.error("Could not generate the project file stamp:", error));
 const Phileas_FileManager_cacheReady = [Phileas_FileManager.loadCache()];
 if (!Utils.isNwjs() && typeof indexedDB !== "undefined") {
     Phileas_FileManager_cacheReady.push(Phileas_FileManager._openDb().then(db => new Promise((resolve, reject) => {

@@ -659,7 +659,7 @@
         this._quickLoadButton.x = $quickLoadButton.x;
         this._quickLoadButton.y = $quickLoadButton.y;
         this._quickLoadButton.visible = false;
-        this._quickLoadButton.setClickHandler(DataManager.quickLoad);
+        this._quickLoadButton.setClickHandler(() => DataManager.quickLoad());
 
         this.addWindow(this._quickLoadButton);
     };
