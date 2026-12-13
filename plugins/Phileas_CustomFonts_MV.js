@@ -5,7 +5,7 @@
 // 2024.April.21 Ver1.0.0 First Release
 
 /*:
- * @target MZ
+ * @target MV
  * @plugindesc v1.0.0 Assigns custom fonts to custom font families
  * @author Phileas
  *
@@ -40,7 +40,7 @@
  */
 
 /*:ru
- * @target MZ
+ * @target MV
  * @plugindesc v1.0.0 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *

@@ -781,18 +781,20 @@ const Phileas_PointerPictureTrigger = {};
         }
     }
 
-    function tryTrigger(pictureId, action) {
+    function tryTrigger(pictureId, action, runPicture = true, runGlobal = true) {
         if (!isPluginEnabled) {
             return;
         }
 
         const picture = $gameScreen.picture(pictureId);
 
-        if (picture != undefined && picture.phileasPictureTrigger != undefined) {
-            tryAct(picture.phileasPictureTrigger[action], pictureId);
+        if (runPicture) {
+            tryAct(picture?.phileasPictureTrigger?.[action], pictureId);
         }
 
-        tryAct(globalPhileasPictureTrigger[action], pictureId);
+        if (runGlobal) {
+            tryAct(globalPhileasPictureTrigger[action], pictureId);
+        }
     }
 
     function checkPixel(sprite) {
@@ -834,26 +836,26 @@ const Phileas_PointerPictureTrigger = {};
     // Modified code
 
     const Origin_onMouseEnter = Sprite_Picture.prototype.onMouseEnter;
-    Sprite_Picture.prototype.onMouseEnter = function() {
-        tryTrigger(this._pictureId, "Enter");
+    Sprite_Picture.prototype.onMouseEnter = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Enter", runPicture, runGlobal);
         Origin_onMouseEnter.call(this);
     };
 
     const Origin_onMouseExit = Sprite_Picture.prototype.onMouseExit;
-    Sprite_Picture.prototype.onMouseExit = function() {
-        tryTrigger(this._pictureId, "Exit");
+    Sprite_Picture.prototype.onMouseExit = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Exit", runPicture, runGlobal);
         Origin_onMouseExit.call(this);
     };
 
     const Origin_onPress = Sprite_Picture.prototype.onPress;
-    Sprite_Picture.prototype.onPress = function() {
-        tryTrigger(this._pictureId, "Press");
+    Sprite_Picture.prototype.onPress = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Press", runPicture, runGlobal);
         Origin_onPress.call(this);
     };
 
     const Origin_onClick = Sprite_Picture.prototype.onClick;
-    Sprite_Picture.prototype.onClick = function() {
-        tryTrigger(this._pictureId, "Click");
+    Sprite_Picture.prototype.onClick = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Click", runPicture, runGlobal);
         Origin_onClick.call(this);
     };
 
@@ -888,6 +890,8 @@ const Phileas_PointerPictureTrigger = {};
         const anyClick = !!(clickAct || globalClickAct);
 
         if (!anyEnter && !anyExit && !anyPress && !anyClick) {
+            delete this._prevEnterArea;
+            delete this._prevExitArea;
             Origin_processTouch.call(this);
             return;
         }
@@ -902,52 +906,41 @@ const Phileas_PointerPictureTrigger = {};
 
         const isInside = this.isBeingTouched();
         const isPixelOpaque = isInside && checkPixel(this);
+        const isInArea = act => isInside && checkPixelByAct(isPixelOpaque, act);
         const isTriggered = TouchInput.isTriggered();
         const isReleased = TouchInput.isReleased();
-     
-        const nowOverEnter = !anyEnter
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, enterAct) || checkPixelByAct(isPixelOpaque, globalEnterAct));
-        const nowOverExitArea = !anyExit
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, exitAct) || checkPixelByAct(isPixelOpaque, globalExitAct));
 
-        if (this._prevEnterArea === undefined) {
-            this._prevEnterArea = nowOverEnter;
+        const enterAreas = [isInArea(enterAct), isInArea(globalEnterAct)];
+        const exitAreas = [isInArea(exitAct), isInArea(globalExitAct)];
+        if (this._prevEnterArea) {
+            const [enteredPicture, enteredGlobal] = enterAreas.map((inside, i) => inside && !this._prevEnterArea[i]);
+            if (enteredPicture || enteredGlobal) {
+                this.onMouseEnter(enteredPicture, enteredGlobal);
+            }
         }
-
-        if (!this._prevEnterArea && nowOverEnter) {
-            this._hovered = true;
-
-            if (anyEnter) {
-                this.onMouseEnter();
+        if (this._prevExitArea) {
+            const [exitedPicture, exitedGlobal] = exitAreas.map((inside, i) => !inside && this._prevExitArea[i]);
+            if (exitedPicture || exitedGlobal) {
+                this.onMouseExit(exitedPicture, exitedGlobal);
             }
         }
 
-        this._prevEnterArea = nowOverEnter;
+        this._prevEnterArea = enterAreas;
+        this._prevExitArea = exitAreas;
+        this._hovered = anyEnter ? enterAreas.some(Boolean) : isInside;
 
-        if (this._prevExitArea && !nowOverExitArea) {
-            this._hovered = false;
-
-            if (anyExit) {
-                this.onMouseExit();
-            }
-        }
-
-        this._prevExitArea = nowOverExitArea;
-
-        const hitPressArea = !anyPress
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, pressAct) || checkPixelByAct(isPixelOpaque, globalPressAct));
-        const hitClickArea = !anyClick
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, clickAct) || checkPixelByAct(isPixelOpaque, globalClickAct));
+        const canPressPicture = isInArea(pressAct);
+        const canPressGlobal = isInArea(globalPressAct);
+        const canClickPicture = isInArea(clickAct);
+        const canClickGlobal = isInArea(globalClickAct);
+        const hitPressArea = anyPress ? canPressPicture || canPressGlobal : isInside;
+        const hitClickArea = anyClick ? canClickPicture || canClickGlobal : isInside;
 
         if (isTriggered && (hitPressArea || hitClickArea)) {
             this._pressed = true;
 
             if (hitPressArea && anyPress) {
-                this.onPress();
+                this.onPress(canPressPicture, canPressGlobal);
             }
         }
 
@@ -955,7 +948,7 @@ const Phileas_PointerPictureTrigger = {};
             this._pressed = false;
 
             if (anyClick) {
-                this.onClick();
+                this.onClick(canClickPicture, canClickGlobal);
             }
         }
 

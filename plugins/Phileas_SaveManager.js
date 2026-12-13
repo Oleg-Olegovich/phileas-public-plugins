@@ -270,24 +270,27 @@
         $settings.autosave = $defaultSettings.autosave;
     };
 
-    Game_System.prototype.saveGame = function(file) {
+    Game_System.prototype.saveGame = async function(file) {
         this.onBeforeSave();
 
         const contents = DataManager.makeSaveContents();
-        StorageManager.saveObject(file, contents).then(() => {
-            const savefileId = DataManager.saveManagerTryGetSavefileId(file);
-
-            if (Number.isFinite(savefileId)) {
-                DataManager._globalInfo[savefileId] = DataManager.makeSavefileInfo();
-            }
-
+        const savefileId = DataManager.saveManagerTryGetSavefileId(file);
+        const info = Number.isFinite(savefileId) ? DataManager.makeSavefileInfo() : null;
+        await Promise.all([
+            StorageManager.saveObject(file, contents),
+            globalThis.GlobalDataManager?.saveData()
+        ]);
+        if (info) {
+            DataManager._globalInfo[savefileId] = info;
             DataManager.saveGlobalInfo();
-            return 0;
-        });
+        }
+        return 0;
     };
 
-    Game_System.prototype.loadGame = function(file) {
-        DataManager.executeSaveManagerLoad(file).then(() => DataManager.onSaveManagerLoadSuccess());
+    Game_System.prototype.loadGame = async function(file) {
+        await globalThis.GlobalDataManager?.saveData();
+        await DataManager.executeSaveManagerLoad(file);
+        DataManager.onSaveManagerLoadSuccess();
     };
 
 
@@ -319,12 +322,18 @@
 
     function saveByCommand(params) {
         const file = params["file"];
-        $gameSystem.saveGame(file);
+        $gameSystem.saveGame(file).catch(error => {
+            console.error("Save Manager could not save the game:", error);
+            SoundManager.playBuzzer();
+        });
     }
 
     function loadByCommand(params) {
         const file = params["file"];
-        $gameSystem.loadGame(file);
+        $gameSystem.loadGame(file).catch(error => {
+            console.error("Save Manager could not load the game:", error);
+            SoundManager.playBuzzer();
+        });
     }
 
 
@@ -388,10 +397,7 @@
     Game_System.prototype.initialize = function() {
         Origin_Game_System_initialize.call(this);
         setDefaultSettings();
-
-        if (!$settings) {
-            this.restoreDefaultSettings();
-        }
+        this.restoreDefaultSettings();
     };
 
     Game_System.prototype.isAutosaveEnabled = function() {

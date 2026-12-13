@@ -350,8 +350,8 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * @default 0
 */
 /*:ru
- * @target MV
- * @plugindesc v1.1-Phileas Дисклеймер, картинки и видео перед титульником.
+ * @target MZ
+ * @plugindesc v1.12-Phileas Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode

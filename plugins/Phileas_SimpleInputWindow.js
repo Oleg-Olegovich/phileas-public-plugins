@@ -294,6 +294,8 @@
  * @value lowercase
  * @option Цифры
  * @value digits
+ * @option Знаки препинания
+ * @value marks
  * @default uppercase
  * 
  * @arg additionalKeyMaps

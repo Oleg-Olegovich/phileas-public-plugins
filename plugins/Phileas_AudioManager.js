@@ -699,7 +699,7 @@
         const volume = Number(params["volume"] || 100);
         const pitch = Number(params["pitch"] || 100);
         const pan = Number(params["pan"] || 0);
-        $gameSystem.playLoopingSe(name, volume, pitch, pan);
+        $gameSystem.playLoopingSeSafe(name, volume, pitch, pan);
     }
 
     function stopPlayingLoopingSeByCommand() {
@@ -831,13 +831,16 @@
     };
 
     Game_System.prototype.launchPlaylistFromDir = function(dir, random, loop, volume, pitch, pan) {
-        const files = Phileas_FileManager.getFilesInDirectory(dir);
+        const folder = dir.replace(/^audio\/bgm(?:\/|$)/, "").replace(/\/+$/, "");
+        const prefix = folder ? folder + "/" : "";
+        const extension = AudioManager.audioFileExt();
+        const files = Phileas_FileManager.getFilesInDirectory(dir)
+            .filter(file => file.endsWith(extension))
+            .map(file => prefix + file.slice(0, -extension.length));
 
-        for (let i = 0; i < files.length; ++i) {
-            files[i] = files[i].split('.').slice(0, -1).join('.');
+        if (files.length > 0) {
+            this.launchPlaylist(files, random, loop, volume, pitch, pan);
         }
-
-        $gameSystem.launchPlaylist(files, random, loop, volume, pitch, pan);
     };
 
     Game_System.prototype.stopPlaylist = function() {
@@ -917,42 +920,43 @@
     };
 
     Game_System.prototype.launchPlaylistTrack = function() {
-        if (!this._playlist || this._playlist.id >= this._playlist.files.length) {
+        const playlist = this._playlist;
+        if (this !== $gameSystem || !playlist) {
             return;
         }
 
-        const fileName = this._playlist.files[this._playlist.id];
-        const bgm = {
-            name: fileName,
-            volume: this._playlist.volume,
-            pitch: this._playlist.pitch,
-            pan: this._playlist.pan,
-            loop: false
-        };
-
-        ++this._playlist.id;
-
-        if (this._playlist.id === this._playlist.files.length) {
-            if (!this._playlist.loop) {
-                $gameSystem.stopPlaylist();
+        if (playlist.id >= playlist.files.length) {
+            if (!playlist.loop) {
+                this.stopPlaylist();
                 return;
             }
 
-            
-            this._playlist.id = 0;
-
-            if (this._playlist.random) {
-                shuffleArray(this._playlist.files);
+            playlist.id = 0;
+            if (playlist.random) {
+                shuffleArray(playlist.files);
             }
         }
 
+        const fileName = playlist.files[playlist.id++];
+        const bgm = {
+            name: fileName,
+            volume: playlist.volume,
+            pitch: playlist.pitch,
+            pan: playlist.pan,
+            loop: false
+        };
+
         const buffer = AudioManager.createBuffer("bgm/", fileName);
         buffer.addLoadListener(() => {
+            if (this !== $gameSystem || this._playlist !== playlist) {
+                return;
+            }
+
             if (buffer._totalTime) {
                 const duration = buffer._totalTime;
                 AudioManager.playBgm(bgm);
-                this._playlist.timeout = setTimeout(() => {
-                    $gameSystem.launchPlaylistTrack();
+                playlist.timeout = setTimeout(() => {
+                    this.launchPlaylistTrack();
                 }, Math.floor(duration * 1000));
             } else {
                 console.warn("Couldn't determine audiofile length:", fileName);

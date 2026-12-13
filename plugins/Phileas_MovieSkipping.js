@@ -596,7 +596,7 @@
         Video._onLoad = Video.phileasLoadMovieAnySkip;
         isConfirmationRequired = params["isConfirmationRequired"] == "true";
 
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params["movie"], params["ext"] || "webm");
     }
 
     function playMovieByCommandWithSpecificKey(params) {
@@ -645,7 +645,7 @@
         Video._onLoad = Video.phileasLoadMovieSpecificSkip;
         isConfirmationRequired = params["isConfirmationRequired"] == "true";
 
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params["movie"], params["ext"] || "webm");
     }
 
     function playMovieByCommandExceptKey(params) {
@@ -694,23 +694,15 @@
         Video._onLoad = Video.phileasLoadMovieExceptSkip;
         isConfirmationRequired = params["isConfirmationRequired"] == "true";
 
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params["movie"], params["ext"] || "webm");
     }
 
     function getKeysByValues(object, values) {
         return Object.keys(object).filter(key => values.includes(object[key]));
     }
 
-    function getCurrentInterpreter() {
-        const baseInterpreter = $gameParty.inBattle()
-            ? $gameTroop._interpreter
-            : $gameMap._interpreter;
-        return baseInterpreter._childInterpreter || baseInterpreter;
-    }
-
-    function playMovie(file, ext) {
+    function playMovie(interpreter, file, ext) {
         Video.play(`movies/${file}.${ext}`);
-        const interpreter = getCurrentInterpreter();
         interpreter.setWaitMode("video");
     }
 
@@ -838,7 +830,6 @@
 
         state = this._gamepadStates[gamepad.index] || [];
         for (const value of gamepadKeyCodes) {
-            oldValues[value] = state[value];
             if (!oldValues[value] && state[value]) {
                 skipMovie();
                 return;

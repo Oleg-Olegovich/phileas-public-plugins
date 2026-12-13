@@ -560,7 +560,6 @@
     }
 
     function preloadCursorDataFromEvent(eventData) {
-        preloadCursorData(cursorNoteData);
         preloadCursorDataFromPages(eventData.pages);
     }
 
@@ -807,12 +806,12 @@
         }
     };
 
-    if (gamepadHideKeyNumber != 0) {
+    if (gamepadHideKeyNumber != null) {
         const Origin_updateGamepadState = Input._updateGamepadState;
         Input._updateGamepadState = function(gamepad) {
+            const lastState = (this._gamepadStates[gamepad.index] || []).slice();
             Origin_updateGamepadState.call(this, gamepad);
-            const lastState = this._gamepadStates[gamepad.index] || [];
-            let state = this._gamepadStates[gamepad.index];
+            const state = this._gamepadStates[gamepad.index] || [];
             for (let i = 0; i < state.length; ++i) {
                 if (state[i] == true && lastState[i] != true && i == gamepadHideKeyNumber) {
                     switchHide();

@@ -65,11 +65,14 @@
  * @text Horizontal offset
  * @type number
  * @min -1001
+ * @default -1001
+ * @desc Use -1001 for the plugin default. Negative offsets move the window left.
  *
  * @arg y
  * @text The Y coordinate
  * @type number
  * @min -1
+ * @default -1
  * @desc Input a value less than 0 to keep the default value.
  *
  *
@@ -168,6 +171,7 @@
  * @param messageWindowHorizontalOffset
  * @text Горизонтальное смещение окна сообщения по умолчанию
  * @type number
+ * @min -1001
  * @default 0
  *
  * @param dimColors
@@ -204,7 +208,9 @@
  * @arg horizontalOffset
  * @text Горизонтальное смещение
  * @type number
- * @desc Введите значение меньше 1, чтобы сохранить значение по умолчанию.
+ * @min -1001
+ * @default -1001
+ * @desc Введите -1001 для значения из параметров плагина. Отрицательное смещение сдвигает окно влево.
  *
  * @arg y
  * @text Координата Y
@@ -233,6 +239,7 @@
  * @text Координата Y
  * @type number
  * @min -1
+ * @default -1
  * @desc Введите значение меньше 0, чтобы сохранить значение по умолчанию.
  *
  *
@@ -343,9 +350,10 @@
     var messageWindowWidth = Number(parameters["messageWindowWidth"] || 0);
     var messageWindowHeight = Number(parameters["messageWindowHeight"] || 0);
     var messageWindowHorizontalOffset = Number(parameters["messageWindowHorizontalOffset"] || 0);
+    const defaultHorizontalOffset = -1001;
     var nextMessageWindowWidth = -1;
     var nextMessageWindowHeight = -1;
-    var nextMessageWindowHorizontalOffset = -1;
+    var nextMessageWindowHorizontalOffset = defaultHorizontalOffset;
     var nextMessageWindowY = -1;
     var nextChoiceListX = -1;
     var nextChoiceListY = -1;
@@ -385,7 +393,10 @@
     function setNextMessageWindowSettings(params) {
         nextMessageWindowWidth = Number(params["width"]);
         nextMessageWindowHeight = Number(params["height"]);
-        nextMessageWindowHorizontalOffset = Number(params["horizontalOffset"]);
+        const horizontalOffset = params["horizontalOffset"];
+        nextMessageWindowHorizontalOffset = horizontalOffset == null || horizontalOffset === ""
+            ? defaultHorizontalOffset
+            : Number(horizontalOffset);
         nextMessageWindowY = Number(params["y"]);
         updateSceneMessage();
         updateScenesStack();
@@ -394,7 +405,7 @@
     function setDefaultMessageWindowSettings(params) {
         nextMessageWindowWidth = -1;
         nextMessageWindowHeight = -1;
-        nextMessageWindowHorizontalOffset = -1;
+        nextMessageWindowHorizontalOffset = defaultHorizontalOffset;
         nextMessageWindowY = -1;
         updateSceneMessage();
         updateScenesStack();
@@ -448,9 +459,9 @@
         rect.width = calculateSize(rect.width, messageWindowWidth, nextMessageWindowWidth);
         rect.height = calculateSize(rect.height, messageWindowHeight, nextMessageWindowHeight);
         rect.x = (Graphics.boxWidth - rect.width) / 2;
-        rect.x += nextMessageWindowHorizontalOffset < 1 
-            ? messageWindowHorizontalOffset 
-            : nextMessageWindowHorizontalOffset;
+        rect.x += nextMessageWindowHorizontalOffset > defaultHorizontalOffset
+            ? nextMessageWindowHorizontalOffset
+            : messageWindowHorizontalOffset;
         return rect;
     };
     

@@ -41,7 +41,7 @@
  * - Key name - string identifier of the button.
  * - Key number - numeric identifier of the button.
  *
- * Starting from version 1.1.0, blocking can be enabled in General Events. If it is enabled, then you can retriggered the event only after it completes execution.
+ * Since version 1.1.0, Common Events can block retriggering until they finish.
  *
  * The plugin provides one command:
  * - Controller - allows to enable and disable hotkeys.

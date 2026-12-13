@@ -538,15 +538,6 @@
  * 
  *
  * @command showPlayerLabel
- * @text Show the player label
- * @desc Displays the player label. If the invisible player label is hidden, then you will not see the label.
- *
- * @command hidePlayerLabel
- * @text Hide the player label
- * @desc Hides the player label.
- * 
- *
- * @command showPlayerLabel
  * @text Показать надпись игрока
  * @desc Показывает надпись игрока. Если надпись невидимого игрока скрывается, вы её не увидите.
  *
@@ -633,7 +624,7 @@
     PhileasEventLabelSettings.defaultCheckDirection = (parameters["Default check direction"] || "false") == "true";
     PhileasEventLabelSettings.minWidth = parameters["Minimum width"] || 130;
     PhileasEventLabelSettings.defaultPlayerLabel = parameters["Default player label"] || "";
-    PhileasEventLabelSettings.hideInvisibleCharacterLabel = (parameters["Hide the invisible character label"] || "true") == "true";
+    PhileasEventLabelSettings.defaultHideInvisibleCharacterLabel = (parameters["Hide the invisible character label"] || "true") == "true";
     PhileasEventLabelSettings.defaultOnlyOnHover = parameters["defaultOnlyOnHover"] == "true";
     PhileasEventLabelSettings.defaultPicturePosition = parameters["defaultPicturePosition"];
     PhileasEventLabelSettings.tags = ["LabelText", "LabelFontFamily", "LabelFontSize", "LabelLineSpacing", "LabelXOffset", "LabelYOffset", "LabelDistance", "LabelCheckDirection", "LabelHideInvisible", "LabelImage", "LabelImagePosition", "LabelOnlyOnHover"];
@@ -710,6 +701,11 @@
     };
 
     Window_PhileasEventLabel.prototype.setPhileasLabelData = function(data) {
+        if (typeof data === "string" && data.trim() === "") {
+            this.phileasEventLabelData.LabelText = "";
+            this.phileasEventLabelData.LabelImage = "";
+        }
+
         let meta = getMeta(data);
         if (meta == undefined) {
             return;
@@ -906,9 +902,14 @@
             return;
         }
 
-        this.phileasLabelBitmap = ImageManager.loadPicture(this.phileasEventLabelData.LabelImage);
-        this.phileasLabelBitmap.addLoadListener(() => {
-            const bt = this.phileasLabelBitmap.baseTexture;
+        const bitmap = ImageManager.loadPicture(this.phileasEventLabelData.LabelImage);
+        this.phileasLabelBitmap = bitmap;
+        bitmap.addLoadListener(() => {
+            if (this.phileasLabelBitmap !== bitmap) {
+                return;
+            }
+
+            const bt = bitmap.baseTexture;
             this.imageWidth = bt.width + this.itemPadding() * 6;
             this.imageHeight = bt.height;
             this.drawPhileasLabel2();
@@ -1153,7 +1154,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        playerLabelText = contents.phileasPlayerLabelText || null;
+        playerLabelText = contents.phileasPlayerLabelText ?? null;
         commandEventLabels = contents.phileasCommandEventLabels || {};
     };
 

@@ -1280,7 +1280,6 @@
         }
 
         let events = SceneManager._scene._spriteset._characterSprites;
-        SceneManager._scene.phileasLabelWindows = {};
         for (var i = 0; i < events.length; ++i) {
             if (!(events[i]._character instanceof Game_Event)) {
                 continue;
@@ -1446,12 +1445,12 @@
         }
     };
 
-    if (gamepadHideKeyNumber != 0) {
-        Origin_updateGamepadState = Input._updateGamepadState;
+    if (gamepadHideKeyNumber != null) {
+        const Origin_updateGamepadState = Input._updateGamepadState;
         Input._updateGamepadState = function(gamepad) {
+            const lastState = (this._gamepadStates[gamepad.index] || []).slice();
             Origin_updateGamepadState.call(this, gamepad);
-            const lastState = this._gamepadStates[gamepad.index] || [];
-            let state = this._gamepadStates[gamepad.index];
+            const state = this._gamepadStates[gamepad.index] || [];
             for (let i = 0; i < state.length; ++i) {
                 if (state[i] == true && lastState[i] != true && i == gamepadHideKeyNumber) {
                     switchHide();

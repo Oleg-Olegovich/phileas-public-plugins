@@ -20,7 +20,7 @@
  * @text Save command state
  * @type boolean
  * @default true
- * @desc If true, the movement state will be restored when the save is loaded. Relevant if you use the plugin command.
+ * @desc Restores the controller's on/off state when loading a save. Applies to the Enable and Disable commands.
  * 
  * @param defaultLock
  * @text Locked positions by default
@@ -83,7 +83,7 @@
  * @text Сохранить состояние команды
  * @type boolean
  * @default true
- * @desc Если true, состояние движения будет восстаналиваться при загрузке сохранения. Актуально, если вы используете команду плагина.
+ * @desc Восстанавливает состояние команд "Включить" и "Выключить" при загрузке сохранения.
  * 
  * @param defaultLock
  * @text Заблокированные позиции по умолчанию
@@ -150,7 +150,7 @@
     }
 
     function disablePartyFormationController() {
-        enable = true;
+        enable = false;
     }
 
     function setLockedPositions(params) {
@@ -179,7 +179,7 @@
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
         if (saveState) {
-            stopPlayer = contents.phileasEnablePartyFormationController || false;
+            enable = contents.phileasEnablePartyFormationController || false;
         }
     };
     
@@ -195,4 +195,3 @@
         return Origin_isCurrentItemEnabled.call(this);
     };
 }());
-    

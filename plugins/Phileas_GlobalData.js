@@ -141,21 +141,19 @@
  * This plugin was created as an alternative to CGMZ_GlobalData
  * due to several issues in CGMZ, specifically:
  * 1) Save files become outdated when you change the list of global
- *    switches or variablesin the plugin parameters.
+ *    switches or variables in the plugin parameters.
  * 2) CGMZ_GlobalData required the CGMZ_Core plugin, which conflicted
- *    with some of my plugins,including Phileas`s Skipping Messages.
+ *    with some of my plugins, including Phileas' Skipping Messages.
  * 3) The save command in CGMZ_GlobalData starts an asynchronous process
  *    and does not wait for it to finish. There is no guarantee that
  *    the global file will be saved before the game process ends.
  *    This is especially critical in browser builds, where saving
  *    is performed to local web storage (localforage).
  * 
- * All of these issues have been fixed in this plugin.
- * My plugin is standalone, does not conflict with other plugins,
- * and saves data more reliably.
+ * This plugin works independently and queues writes to its global file.
  *
- * My plugin saves data on game exit and whenever
- * the game attempts to save or load.
+ * It saves global data on game exit or restart, on standard saves and loads,
+ * and when saving or loading during play with Phileas' Quick Save or Save Manager.
  * 
  * However, I cannot guarantee that data will be saved
  * if the game process is terminated abruptly via Task Manager
@@ -387,18 +385,17 @@
  * 1) Сохранения становятся неактуальными при изменении списка
  *    глобальных переключателейили переменных в параметрах плагина.
  * 2) CGMZ_GlobalData требовал включения плагина CGMZ_Core, который
- *    конфликтовал с рядом моих плагинов, включая Phileas`s Skipping Messages.
+ *    конфликтовал с рядом моих плагинов, включая Phileas' Skipping Messages.
  * 3) Команда сохранения данных в CGMZ_GlobalData запускает асинхронный процесс
  *    и не ждёт его завершения. Нет гарантии, что глобальный файл сохранится до
  *    завершения процесса игры. Это особенно критично при запуске в браузере,
  *    так как сохранение происходит в локальное веб-хранилище (localforage).
  * 
- * Все перечисленные проблемы были исправлены в этом плагине.
- * Мой плагин работает автономно, не конфликтует с другими плагинами
- * и более корректно сохраняет данные.
+ * Плагин работает автономно и последовательно записывает глобальные данные.
  * 
- * Мой плагин сохраняет данные при завершении игры
- * и при попытке сохранить или загрузить игру.
+ * Плагин сохраняет данные при выходе из игры и перезапуске, при штатном
+ * сохранении и загрузке, а также при сохранении и загрузке во время игры
+ * через Phileas' Quick Save и Save Manager.
  * Однако я не могу гарантировать сохранение данных при внезапном завершении
  * процесса игры через диспетчер задач или при закрытии вкладки браузера с игрой.
  * 

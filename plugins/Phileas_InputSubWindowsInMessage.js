@@ -80,7 +80,7 @@
  * @param choicesMaxVisible
  * @parent choicesDisplay
  * @text Макс. кол-во отображаемых опций
- * @desc Если выбран режим отбражения "С ограничением"
+ * @desc Если выбран режим отображения "С ограничением"
  * @type number
  * @min 1
  * @default 4

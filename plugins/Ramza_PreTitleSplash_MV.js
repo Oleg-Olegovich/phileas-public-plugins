@@ -351,7 +351,7 @@ Imported['Ramza_PreTitleSplash_MV'] = true
 */
 /*:ru
  * @target MV
- * @plugindesc v1.1-Phileas Дисклеймер, картинки и видео перед титульником.
+ * @plugindesc v1.12-Phileas Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode

@@ -36,7 +36,7 @@
  * - Key name - string identifier of the button.
  * - Key number - numeric identifier of the button.
  *
- * Starting from version 1.1.0, blocking can be enabled in General Events. If it is enabled, then you can retriggered the event only after it completes execution.
+ * Since version 1.1.0, Common Events can block retriggering until they finish.
  *
  *
  * First, the plugin searches for the Key name in the standard dictionaries of the engine. If you haven't redefined them, then they look like this:
@@ -152,7 +152,7 @@
  */
  
 /*:ru
- * @target MZ
+ * @target MV
  * @plugindesc v1.2.0 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *

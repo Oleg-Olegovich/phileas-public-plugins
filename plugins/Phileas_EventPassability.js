@@ -269,7 +269,6 @@
 
         //let events = $gameMap.events();
         let events = SceneManager._scene._spriteset._characterSprites;
-        SceneManager._scene.phileasLabelWindows = {};
 
         for (var i = 0; i < events.length; ++i) {
             if (events[i]._character instanceof Game_Player) {

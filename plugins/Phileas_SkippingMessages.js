@@ -596,11 +596,11 @@
     }
 
     function skipUnseen() {
-        skipUnseen = true;
+        $skipUnseenOn = true;
     }
 
     function dontSkipUnseen() {
-        skipUnseen = false;
+        $skipUnseenOn = false;
     }
 
     function enableSkip() {

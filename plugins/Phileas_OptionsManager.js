@@ -936,12 +936,11 @@
             Graphics._switchFullScreen();
         }
         else {
-            let opt = customOptions[symbol];
-            if (opt != undefined && opt[0] == true) {
-                $gameSwitches.setValue(opt[1], !$gameSwitches.value(opt[1]));
-            }
-            
             method.call(this);
+            const opt = customOptions[symbol];
+            if (opt != undefined && opt[0] == true) {
+                $gameSwitches.setValue(opt[1], this.getConfigValue(symbol));
+            }
         }
     };
 
@@ -1155,12 +1154,12 @@
         const switches = $gameSwitches ? $gameSwitches : new Game_Switches();
         const variables = $gameVariables ? $gameVariables : new Game_Variables();
 
+        config.phileasCustomOption = {};
         for (let tag in customOptions) {
-            let opt = customOptions[tag];
-            customOptions[tag].push(opt[0] ? switches.value(opt[1]) : variables.value(opt[1]));
+            const opt = customOptions[tag];
+            const value = opt[0] ? switches.value(opt[1]) : variables.value(opt[1]);
+            config.phileasCustomOption[tag] = [...opt, value];
         }
-        
-        config.phileasCustomOption = customOptions;
         return config;
     };
     

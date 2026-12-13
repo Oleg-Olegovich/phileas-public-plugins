@@ -40,12 +40,16 @@
  *   This method only works in a web environment and on mobile platforms.
  *   The method must be called after saving the file using Phileas_FileManager.writeFile
  *   or Phileas_FileManager.writeJsonFile
- * - Phileas_FileManager.importSaveFile - imports the save file to and on Android
+ * - Phileas_FileManager.importSaveFile() - imports a numbered MZ save
+ *   such as file1.rmmzsave into the game's Load menu on the web or on Android.
+ *   The imported file replaces the save in the matching slot. The Load menu
+ *   shows slot 0 when autosave is enabled.
  * 
  * The path in all methods is the path to the file/directory relative to the root of the game.
  * 
- * To save files on Android, you need to add this Java code
- * to Android Studio when building the apk:
+ * Save import uses RPG Maker MZ storage. On Android, the WebView wrapper
+ * must support the file picker. For custom native file writes, see the
+ * optional Android interface:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/android/Phileas_FileManager_WebInterface.java
  * 
  * Contact the author of the plugin if you need other methods or commands of the plugin.
@@ -106,12 +110,16 @@
  *   Этот метод работает только в веб-среде и на мобильных платформах. Метод нужно
  *   вызывать после сохранения файла с помощью Phileas_FileManager.writeFile
  *   или Phileas_FileManager.writeJsonFile
- * - Phileas_FileManager.importSaveFile - импортирует файл сохранения в и на Android
+ * - Phileas_FileManager.importSaveFile() - импортирует сохранение MZ
+ *   (например, file1.rmmzsave) в меню загрузки в браузере или на Android.
+ *   Импорт заменяет сохранение в одноимённом слоте. Слот 0 отображается
+ *   в меню загрузки при включённом автосохранении.
  * 
  * path во всех методах - это путь к файлу/директории относительно корня игры.
  * 
- * Для сохранения файлов на Android, необходимо добавить этот Java-код в
- * Anroid Studio при сборке apk:
+ * Импорт использует хранилище RPG Maker MZ. На Android оболочка WebView должна
+ * поддерживать выбор файла. Для записи файлов через нативный код можно
+ * использовать отдельный интерфейс Android:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/android/Phileas_FileManager_WebInterface.java
  * 
  * Обратитесь к автору плагина, если вам нужны другие методы или команды плагина.
@@ -401,64 +409,97 @@ Phileas_FileManager.downloadFile = async function(path) {
     }
 };
 
-Phileas_FileManager.importSaveFileWeb = function() {
+Phileas_FileManager._saveImportQueue = Promise.resolve();
+
+Phileas_FileManager._importNumberedSave = async function(file) {
+    const match = /^file(0|[1-9]\d*)\.rmmzsave$/i.exec(file.name);
+    if (!match || Number(match[1]) >= DataManager.maxSavefiles()) {
+        throw new Error("Select an MZ save file for a slot that exists in this game.");
+    }
+
+    const globalInfo = DataManager._globalInfo;
+    if (!Array.isArray(globalInfo)) {
+        throw new Error("Wait for the game to finish starting before importing a save.");
+    }
+
+    const slot = Number(match[1]);
+    const saveName = DataManager.makeSavename(slot);
+    const zip = await file.text();
+    const contents = JSON.parse(await StorageManager.zipToJson(zip));
+    const requiredKeys = ["system", "screen", "timer", "switches", "variables", "selfSwitches", "actors", "party", "map", "player"];
+    if (!requiredKeys.every(key => contents?.[key] && typeof contents[key] === "object") ||
+        !Array.isArray(contents.party._actors) || !Array.isArray(contents.actors._data)) {
+        throw new Error("The file does not contain a complete RPG Maker MZ save.");
+    }
+
+    const actors = contents.party._actors
+        .slice(0, $gameParty?.maxBattleMembers() ?? 4)
+        .map(id => contents.actors._data[id])
+        .filter(actor => actor && !actor._hidden);
+    const seconds = Math.floor((Number(contents.system._framesOnSave) || 0) / 60);
+    const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+    const info = {
+        title: $dataSystem.gameTitle,
+        characters: actors.map(actor => [actor._characterName, actor._characterIndex]),
+        faces: actors.map(actor => [actor._faceName, actor._faceIndex]),
+        playtime: time.map(value => String(value).padStart(2, "0")).join(":"),
+        timestamp: Date.now()
+    };
+
+    const previousZip = await StorageManager.loadZip(saveName);
+    let updatingGlobalInfo = false;
+    try {
+        await StorageManager.saveZip(saveName, zip);
+        const updatedGlobalInfo = globalInfo.slice();
+        updatedGlobalInfo[slot] = info;
+        updatingGlobalInfo = true;
+        await StorageManager.saveObject("global", updatedGlobalInfo);
+        globalInfo[slot] = info;
+    } catch (error) {
+        try {
+            if (previousZip == null) {
+                await StorageManager.remove(saveName);
+            } else {
+                await StorageManager.saveZip(saveName, previousZip);
+            }
+        } catch (restoreError) {
+            console.error("Could not restore the previous save:", restoreError);
+        }
+        if (updatingGlobalInfo) {
+            try {
+                await StorageManager.saveObject("global", globalInfo);
+            } catch (restoreError) {
+                console.error("Could not restore the save list:", restoreError);
+            }
+        }
+        throw error;
+    }
+    console.log("Save file imported:", file.name);
+};
+
+Phileas_FileManager.importSaveFile = function() {
     if (Utils.isNwjs()) {
         console.warn("Phileas_FileManager.importSaveFile is only for web builds");
         return;
     }
+
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".rpgsave";
-    input.onchange = function(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            const fileName = file.name;
-            Phileas_FileManager.writeFileWeb(fileName, reader.result)
-                .then(() => console.log(`📂 Save file imported: ${fileName} (stored in IndexedDB)`))
-                .catch(err => console.error("Import failed", err));
-        };
-        reader.readAsDataURL(file);
-    };
-    input.click();
-};
-
-Phileas_FileManager.importSaveFile = function() {
-    if (!navigator.userAgent.toLowerCase().includes("android")) {
-        Phileas_FileManager.importSaveFileWeb();
-    } else {
-        Phileas_FileManager.importSaveFileAndroid();
-    }
-};
-
-Phileas_FileManager.importSaveFileAndroid = function() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".rpgsave";
+    input.accept = ".rmmzsave";
     input.onchange = event => {
         const file = event.target.files[0];
-        if (!file) {
-            return;
+        if (file) {
+            Phileas_FileManager._saveImportQueue = Phileas_FileManager._saveImportQueue
+                .then(() => Phileas_FileManager._importNumberedSave(file))
+                .catch(error => console.error("Save import failed:", error));
         }
-
-        const reader = new FileReader();
-        reader.onload = () => {
-            const base64Data = reader.result.split(",")[1];
-            const fileName = file.name;
-
-            if (window.Android && window.Android.saveBase64File) {
-                window.Android.saveBase64File("save/" + fileName, base64Data);
-                console.log(`📂 Save file imported to Android: ${fileName}`);
-            } else {
-                console.warn("Android API not found");
-            }
-        };
-        reader.readAsDataURL(file);
     };
 
     input.click();
 };
+
+Phileas_FileManager.importSaveFileWeb = Phileas_FileManager.importSaveFile;
+Phileas_FileManager.importSaveFileAndroid = Phileas_FileManager.importSaveFile;
 
 Phileas_FileManager.scanFileSystem();
 Phileas_FileManager.loadCache();

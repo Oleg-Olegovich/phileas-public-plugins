@@ -100,8 +100,8 @@
  * 
  * @help
  * 
- * The plugin changes the visual appearance of the save and download windows.
- * When developing, I was inspired by the standard UI of the Ren'py engine.
+ * The plugin changes the appearance of the save and load screens.
+ * The layout is inspired by the default Ren'Py interface.
  * 
  * The plugin does not provide commands,
  * configure it using the parameters.
@@ -111,7 +111,7 @@
  * 
  * For the plugin to work, you need to install Phileas' File Manager:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_FileManager.js
- * This plugin is required to save and upload screenshots.
+ * File Manager stores and loads save screenshots.
  * In the plugin manager, place Phileas' File Manager above Phileas' Novel Style Save Window.
  * 
  *-----------------------------------------------------------------------------
@@ -675,24 +675,21 @@
         this.changePaintOpacity(this.isEnabled(savefileId));
  
         if (info) {
-           const bitmap = loadScreenshot(savefileId);
- 
-           if (!bitmap.isReady()) {
-              bitmap.addLoadListener(function() {
-                 if (!this.isCurrentPage(index)) {
-                    return;
-                 }
- 
-                 this.drawContents(bitmap, info, rect);
-                 this.drawTitleSafe(savefileId, rect);
-              }.bind(this));
-           } else {
-              this.drawContents(bitmap, info, rect);
-              this.drawTitleSafe(savefileId, rect);
-           }
-        } else {
-           this.drawTitleSafe(savefileId, rect);
+            const bitmap = loadScreenshot(savefileId);
+            if (bitmap.isReady()) {
+                this.drawContents(bitmap, info, rect);
+            } else {
+                this.drawContents(null, info, rect);
+                bitmap.addLoadListener(() => {
+                    if (this.isCurrentPage(index)) {
+                        this.changePaintOpacity(this.isEnabled(savefileId));
+                        this.drawScreenshotBitmap(bitmap, rect);
+                    }
+                });
+            }
         }
+
+        this.drawTitleSafe(savefileId, rect);
     };
  
     Window_SavefileList.prototype.drawContents = function(bitmap, info, rect) {

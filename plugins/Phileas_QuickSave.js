@@ -157,14 +157,14 @@
  * 
  * @param regularSaveHotKeyNumber
  * @parent hotkeys
- * @text Default Save
+ * @text Regular Save
  * @desc Numeric key code. If 0, the hotkey will not work
  * @type number
  * @default 0
  * 
  * @param regularLoadHotKeyNumber
  * @parent hotkeys
- * @text Deafult Load
+ * @text Regular Load
  * @type number
  * @default 0
  * @desc Numeric key code. If 0, the hotkey will not work
@@ -184,9 +184,10 @@
  *    loaded using the quick load option.
  * 2) Quick save and load buttons
  *    To display the buttons, specify the pictures from the "img/system" folder for them.
- * 3) Keyboard shortcuts for quick save and download
+ * 3) Keyboard shortcuts for quick save and load
  *    Specify the numeric codes of the keyboard keys to be used
  *    for quick saving and loading. For example: 117 and 118 (these are F6 and F7).
+ *    Saving with the buttons or hotkeys is available on the map when saving is enabled.
  * 4) Similarly, you can configure the buttons and keys for regular saving and loading.
  *    Clicking on this button opens a default menu with a file selection.
  * 
@@ -385,8 +386,9 @@
  * 2) Кнопки быстрого сохранения и загрузки
  *    Чтобы кнопки отображались, укажите для них картинки из папки "img/system".
  * 3) Горячие клавиши быстрого сохранения и загрузки
- *    Укажите числовые кода клавиш клавиатуры, которые будут использоваться
+ *    Укажите числовые коды клавиш, которые будут использоваться
  *    для быстрого сохранения и загрузки. Например: 117 и 118 (это F6 и F7).
+ *    Кнопки и клавиши сохранения работают на карте, когда сохранение разрешено.
  * 4) Аналогично можно настроить кнопки и клавиши обычного сохранения и загрузки.
  *    При нажатии на такую кнопку откроется стандартное меню с выбором файла.
  * 
@@ -418,7 +420,7 @@
 // Data
 
     const $parameters = PluginManager.parameters("Phileas_QuickSave");
-    const $saveFileName = $parameters["saveFile"];
+    const $saveFileName = $parameters["saveFile"] || "file0";
  
     const $quickSaveButton = {
         file: $parameters["quickSaveButtonFile"],
@@ -453,6 +455,12 @@
         regularSave: Number($parameters["regularSaveHotKeyNumber"] || 0),
         regularLoad: Number($parameters["regularLoadHotKeyNumber"] || 0)
     };
+    let quickSaveInProgress = null;
+
+    function canSaveOnMap() {
+        const scene = SceneManager._scene;
+        return scene instanceof Scene_Map && scene.isActive() && $gameSystem.isSaveEnabled();
+    }
 
 
 //-----------------------------------------------------------------------------
@@ -473,28 +481,47 @@
     };
 
     DataManager.quickSave = function() {
+        if (!canSaveOnMap() || quickSaveInProgress) {
+            return quickSaveInProgress;
+        }
+
+        $gameSystem.onBeforeSave();
         const contents = this.makeSaveContents();
         const saveName = $saveFileName;
-        StorageManager.saveObject(saveName, contents).then(() => {
-            const savefileId = DataManager.tryGetSavefileId(saveName);
-
-            if (Number.isFinite(savefileId)) {
-                this._globalInfo[savefileId] = this.makeSavefileInfo();
+        const savefileId = this.tryGetSavefileId(saveName);
+        const info = Number.isFinite(savefileId) ? this.makeSavefileInfo() : null;
+        quickSaveInProgress = Promise.all([
+            StorageManager.saveObject(saveName, contents),
+            globalThis.GlobalDataManager?.saveData()
+        ]).then(() => {
+            if (info) {
+                this._globalInfo[savefileId] = info;
+                this.saveGlobalInfo();
             }
 
-            this.saveGlobalInfo();
             SoundManager.playSave();
             return 0;
+        }).catch(error => {
+            console.error("Quick save failed:", error);
+            SoundManager.playBuzzer();
+        }).finally(() => {
+            quickSaveInProgress = null;
         });
+        return quickSaveInProgress;
     };
 
     DataManager.quickLoad = function() {
-        DataManager.executeQuickLoad()
+        return DataManager.executeQuickLoad()
             .then(() => DataManager.onQuickLoadSuccess())
             .catch(() => DataManager.onQuickLoadFailure());
     };
 
-    DataManager.executeQuickLoad = function() {
+    DataManager.executeQuickLoad = async function() {
+        await quickSaveInProgress;
+        if (SceneManager._scene instanceof Scene_Map || SceneManager._stack?.includes(Scene_Map)) {
+            await globalThis.GlobalDataManager?.saveData();
+        }
+
         const saveName = $saveFileName;
         return StorageManager.loadObject(saveName).then(contents => {
             this.createGameObjects();
@@ -570,7 +597,7 @@
         this._quickSaveButton.x = $quickSaveButton.x;
         this._quickSaveButton.y = $quickSaveButton.y;
         this._quickSaveButton.visible = false;
-        this._quickSaveButton.setClickHandler(DataManager.quickSave);
+        this._quickSaveButton.setClickHandler(() => DataManager.quickSave());
 
         this.addWindow(this._quickSaveButton);
     };
@@ -598,7 +625,11 @@
         this._regularSaveButton.x = $regularSaveButton.x;
         this._regularSaveButton.y = $regularSaveButton.y;
         this._regularSaveButton.visible = false;
-        this._regularSaveButton.setClickHandler(() => SceneManager.push(Scene_Save));
+        this._regularSaveButton.setClickHandler(() => {
+            if (canSaveOnMap()) {
+                SceneManager.push(Scene_Save);
+            }
+        });
 
         this.addWindow(this._regularSaveButton);
     };
@@ -646,6 +677,10 @@
     const SceneManager_onKeyDown = SceneManager.onKeyDown;
     SceneManager.onKeyDown = function(event) {
         SceneManager_onKeyDown.call(this, event);
+        if (event.repeat || event.keyCode === 0) {
+            return;
+        }
+
         switch (event.keyCode) {
             case $hotkeys.quickSave:
                 DataManager.quickSave();
@@ -654,7 +689,7 @@
                 DataManager.quickLoad();
                 break;
             case $hotkeys.regularSave:
-                if (!(SceneManager._scene instanceof Scene_Save)) {
+                if (canSaveOnMap()) {
                     SceneManager.push(Scene_Save);
                 }
 

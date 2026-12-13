@@ -50,7 +50,7 @@
  * 
  * @help
  * 
- * The plugin extends the control of the election window:
+ * The plugin extends the choice window:
  * 1) Combining consecutive selection windows into one.
  * 2) Hiding choices by condition.
  * 3) Disabling choices by condition.
@@ -282,43 +282,35 @@
         Origin_Game_Message_clear.call(this);
         this._hiddenChoices = [];
         this._disabledChoices = [];
+        this._choicesMap = [];
     };
 
+    const Origin_Game_Message_setChoices = Game_Message.prototype.setChoices;
     Game_Message.prototype.setChoices = function(choices, defaultType, cancelType) {
-        this._choiceDefaultType = defaultType;
-        this._choiceCancelType = cancelType;
-
-        let choicesArr = [];
+        const visibleChoices = [];
+        const disabledChoices = [];
+        const choicesMap = [];
         for (let i = 0; i < choices.length; ++i) {
-            if (this.isChoiceHidden(i)) {
-                continue;
+            if (!this.isChoiceHidden(i)) {
+                visibleChoices.push(choices[i]);
+                disabledChoices.push(this.isChoiceDisabled(i));
+                choicesMap.push(i);
             }
-
-            choicesArr.push({
-                id: i,
-                text: choices[i],
-                disabled: this.isChoiceDisabled(i)
-            });
         }
 
         this._hiddenChoices = [];
-        this._disabledChoices = [];
-        this._choices = [];
-        this._choicesMap = [];
-        for (let i = 0; i < choicesArr.length; ++i) {
-            this._choices.push(choicesArr[i].text);
-            this._disabledChoices[i] = choicesArr[i].disabled;
-            this._choicesMap[i] = choicesArr[i].id;
-        }
+        this._disabledChoices = disabledChoices;
+        this._choicesMap = choicesMap;
+        const visibleDefault = defaultType >= 0 ? choicesMap.indexOf(defaultType) : defaultType;
+        const visibleCancel = cancelType >= 0 ? choicesMap.indexOf(cancelType) : cancelType;
+        Origin_Game_Message_setChoices.call(this, visibleChoices, visibleDefault, visibleCancel);
     };
 
+    const Origin_Game_Message_onChoice = Game_Message.prototype.onChoice;
     Game_Message.prototype.onChoice = function(n) {
-        if (this._choiceCallback) {
-            n = this._choicesMap[n];
-            this._choiceCallback(n);
-            this._choiceCallback = null;
-            this._choicesMap = [];
-        }
+        const originalIndex = n >= 0 ? (this._choicesMap?.[n] ?? n) : n;
+        Origin_Game_Message_onChoice.call(this, originalIndex);
+        this._choicesMap = [];
     };
 
     const Origin_Game_Interpreter_setupChoices = Game_Interpreter.prototype.setupChoices;
