@@ -21,7 +21,7 @@
  *
  * @command getWrappedText
  * @text Writes the wrapped text to a variable.
- * @desc Inserts line breaks into the given text so that the width of the text does not exceed the specified one.
+ * @desc Wraps text to the given width, keeping individual glyphs and escape codes intact.
  *
  * @arg text
  * @text Text
@@ -96,215 +96,140 @@
 // MY CODE    
     PluginManager.registerCommand("Phileas_TextWrap", "getWrappedText", getWrappedTextByCommand);
     
-    function getColor(word) {
-        for (let i = word.length - 3; i > -1; --i) {
-            if (word[i] == "\\" && word[i + 1] == "C" && word[i + 2] == "[") {
-                let tag = "\\C[";
-                let j = i + 3;
-                while (word[j] != ']' && j < word.length) {
-                    tag += word[j];
-                    ++j;
-                }
-                if (j == word.length) {
-                    return "";
-                }
-                
-                if (i > 0 && word[i - 1] == "\\") {
-                    tag = "\\" + tag;
-                }
-                
-                return tag + "]"
+    const graphemeSegmenter = typeof Intl.Segmenter === "function"
+        ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+        : null;
+
+    function splitText(text) {
+        const tokens = text.match(/\\\\|\\n(?!\[)|\\(?:[a-zA-Z]+(?:\[[^\]\r\n]*\])?|[$.|^!><{}])|[$]\{[\w.|\[\]]+\}|\r\n?|\n|[^\S\r\n]+|[^\\$\s]+|./gu) ?? [];
+        const parts = [];
+        let word = [];
+        for (const token of tokens) {
+            if (/^\s+$/u.test(token) || token === "\\n") {
+                if (word.length) parts.push(word);
+                parts.push(token);
+                word = [];
+            } else {
+                word.push(token);
             }
         }
-        
-        return "";
+        if (word.length) parts.push(word);
+        return parts;
     }
 
-    function getTextSize(word) {
-        for (let i = word.length - 4; i > -1; --i) {
-            if (word[i] == "\\" && word[i + 1] == "F" && word[i + 2] == "S" && word[i + 3] == "[") {
-                let tag = "\\FS[";
-                let j = i + 4;
-                while (word[j] != ']' && j < word.length) {
-                    tag += word[j];
-                    ++j;
-                }
-                if (j == word.length) {
-                    return "";
-                }
-                
-                if (i > 0 && word[i - 1] == "\\") {
-                    tag = "\\" + tag;
-                }
-                
-                return tag + "]"
-            }
-        }
-        
-        return "";
-    }
-
-    function getTextSizeStep(word) {
-        let textSizeStep = 0;
-        for (let i = word.length - 2; i > -1; --i) {
-            if (word[i] == "\\" && word[i + 1] == "{") {
-                ++textSizeStep;
-                continue;
-            }
-
-            if (word[i] == "\\" && word[i + 1] == "}") {
-                --textSizeStep;
-            }
-        }
-        
-        return textSizeStep;
-    }
-
-    function textSizeStepToTag(textSizeStep) {
-        if (textSizeStep == 0) {
-            return "";
-        }
-
-        const base = textSizeStep > 0 ? "\\{" : "\\}";
-        const n = Math.abs(textSizeStep);
-        let tag = "";
-
-        for (let i = 0; i < n; ++i) {
-            tag += base;
-        }
-
-        return tag;
+    function splitWord(word) {
+        return word.flatMap(token => {
+            if (token.startsWith("\\") || token.startsWith("$" + "{")) return [token];
+            return graphemeSegmenter
+                ? Array.from(graphemeSegmenter.segment(token), part => part.segment)
+                : Array.from(token);
+        });
     }
 
     Window_Base.prototype.phileasGetTextSizes = function(text, x, y, width) {
         const textState = this.createTextState(text, x, y, width);
+        textState.drawing = false;
         this.processAllText(textState);
         return textState;
     };
-    
+
     Window_Base.prototype.phileasGetTextWidth = function(text, x, y, width) {
         return this.phileasGetTextSizes(text, x, y, width).outputWidth;
     };
-    
+
     Window_Base.prototype.phileasGetTextHeight = function(text, x, y, width) {
         return this.phileasGetTextSizes(text, x, y, width).outputHeight;
     };
 
-    Window_Base.prototype.getWrappedText = function(text, maxWidth, windowMaxLines = 4) {
-        return getWrappedText(text, maxWidth, this, windowMaxLines);
+    Window_Base.prototype.getWrappedText = function(text, maxWidth) {
+        return getWrappedText(text, maxWidth, this.contents.fontFace, this.contents.fontSize);
     };
-    
-    function getWrappedText(text, maxWidth, mainWindow, windowMaxLines = 4) {
-        const wrapWindow = new Window_Base(new Rectangle(mainWindow.x, mainWindow.y, maxWidth, mainWindow.height));
-        wrapWindow.contents.fontFace = mainWindow.contents.fontFace;
-        wrapWindow.contents.fontSize = mainWindow.contents.fontSize;
-        const rect = wrapWindow.baseTextRect();
 
-        let result = "";
-        let word = "";
+    function getWrappedText(text, maxWidth, fontFace, fontSize) {
+        const window = new Window_Base(new Rectangle(0, 0, 32, 32));
+        const lines = [];
         let line = "";
-        let lastIndex = 0;
-        let currentColor = "";
-        let currentTextSize = "";
-        let previousTextSizeSteps = 0;
-        let textSizeSteps = 0;
-        let nFlag = false;
-        let lines = 0;
+        let space = "";
+        let width = 0;
+        let lineFontSize = fontSize;
+        let color = "";
 
-        if (text[text.length - 1] != " ") {
-            text += " ";
+        function measure(value) {
+            window.contents.fontFace = fontFace;
+            window.contents.fontSize = lineFontSize;
+            return window.phileasGetTextWidth(value, 0, 0, maxWidth);
         }
-        
-        for (let i = 0; i < text.length; ++i) {
-            if (text[i] == "\\" && i + 1 < text.length && text[i] == "n") {
-                nFlag = true;
+
+        function finishLine() {
+            const prefix = lineFontSize === fontSize ? "" : "\\FS[" + lineFontSize + "]";
+            lines.push(prefix + color + line);
+            measure(line);
+            lineFontSize = window.contents.fontSize;
+            const colors = line.match(/\\\\|\\C\[\d+\]/gi) ?? [];
+            for (const code of colors) {
+                if (code.length > 2) color = code;
             }
-            else if (text[i] != " ") {
-                continue;
-            }
-            
-            word = text.substring(lastIndex, i + 1);
+            line = space = "";
+            width = 0;
+        }
 
-            let newColor = getColor(word);
-            if (newColor != "") {
-                currentColor = newColor;
-            }
-
-            let newTextSize = getTextSize(word);
-            if (newTextSize != "") {
-                currentTextSize = newTextSize;
-            }
-
-            line += word;
-            wrapWindow.resetFontSettings();
-            let currentWidth = wrapWindow.phileasGetTextWidth(textSizeStepToTag(previousTextSizeSteps) + line, rect.x, rect.y, rect.width);
-
-            if (currentWidth > rect.width && line !== word) {
-                result += "\n";
-                ++lines;
-
-                let textSizeStepTag = "";
-
-                if (lines >= windowMaxLines) {
-                    textSizeStepTag = textSizeStepToTag(textSizeSteps);
-                    previousTextSizeSteps = lines = 0;
-                } else {
-                    previousTextSizeSteps = textSizeSteps;
+        try {
+            for (const part of splitText(text)) {
+                if (typeof part === "string") {
+                    if (part === "\\n" || /[\r\n]/.test(part)) finishLine();
+                    else space += part;
+                    continue;
                 }
 
-                textSizeSteps += getTextSizeStep(word);
+                const word = part.join("");
+                let candidate = line + space + word;
+                let candidateWidth = measure(candidate);
+                if (candidateWidth > maxWidth && width > 0) {
+                    finishLine();
+                    candidate = word;
+                    candidateWidth = measure(candidate);
+                }
+                space = "";
 
-                line = word = currentTextSize + currentColor + textSizeStepTag + word;
-                wrapWindow.resetFontSettings();
-                currentWidth = wrapWindow.textWidth(wrapWindow.convertEscapeCharacters(word));
-            } else {
-                textSizeSteps += getTextSizeStep(word);
-            }
-            
-            result += word;
-            lastIndex = i + 1;
-            if (nFlag) {
-                result += "\n";
-                ++lines;
-
-                let textSizeStepTag = "";
-
-                if (lines >= windowMaxLines) {
-                    textSizeStepTag = textSizeStepToTag(textSizeSteps);
-                    previousTextSizeSteps = lines = 0;
-                } else {
-                    previousTextSizeSteps = textSizeSteps;
+                if (candidateWidth <= maxWidth) {
+                    line = candidate;
+                    width = candidateWidth;
+                    continue;
                 }
 
-                line = word = currentTextSize + currentColor + textSizeStepTag;
-                ++lastIndex;
-                ++i;
-                nFlag = false;
+                for (const unit of splitWord(part)) {
+                    let unitWidth = measure(line + unit);
+                    if (unitWidth > maxWidth && width > 0) {
+                        finishLine();
+                        unitWidth = measure(unit);
+                    }
+                    line += unit;
+                    width = unitWidth;
+                }
             }
+            if (measure(line + space) <= maxWidth) line += space;
+            finishLine();
+            return lines.join("\n");
+        } finally {
+            window.destroy();
         }
-        
-        return result;
-    };
-    
+    }
+
     function getWrappedTextByCommand(params) {
-        let text = params['text'];
-        let fontName = params['fontName'];
-        let fontSize = Number(params['fontSize']);
-        let maxWidth = Number(params['maxWidth']);
-        let variableId = Number(params['variableId']);
-        if (text == undefined || text == "" || fontName == undefined || fontName == ""
-            || fontSize < 1 || maxWidth < 1 || variableId < 1) {
-                console.log('Wrapping failed for these parameters: ', {'text':text, 'fontName':fontName, 'fontSize':fontSize, 'maxWidth':maxWidth, 'variableId':variableId});
-                return;
+        const { text, fontName } = params;
+        const fontSize = Number(params.fontSize);
+        const maxWidth = Number(params.maxWidth);
+        const variableId = Number(params.variableId);
+        if (!text || !fontName || !(fontSize > 0 && Number.isFinite(fontSize)) ||
+            !(maxWidth > 0 && Number.isFinite(maxWidth)) || !Number.isInteger(variableId) || variableId < 1) {
+            console.log("Wrapping failed for these parameters:", { text, fontName, fontSize, maxWidth, variableId });
+            return;
         }
-        
-        let wrapWindow = new Window_Base(new Rectangle(0, 0, maxWidth, Graphics.boxHeight));
-        wrapWindow.contents.fontFace = fontName;
-        wrapWindow.contents.fontSize = fontSize;
-        let wrappedText = getWrappedText(text, maxWidth, wrapWindow);
+
+        const wrappedText = getWrappedText(text, maxWidth, fontName, fontSize);
         $gameVariables.setValue(variableId, wrappedText);
-    };
-    
+    }
+
     Window_Message.prototype.phileasGetWindowMessageMargin = function() {
         const faceExists = $gameMessage.faceName() !== "";
         const spacing = 20;
@@ -312,10 +237,16 @@
     };
 
     Window_Message.prototype.phileasNumLines = function(text) {
-        const wrapWindow = new Window_Base(new Rectangle(this.x, this.y, this.width, this.height));
         const rect = this.baseTextRect();
-        const lineHeight = wrapWindow.phileasGetTextHeight(text, rect.x, rect.y, rect.width);
-        $gameMessage._numLines = Math.floor(rect.height / lineHeight);
+        const window = new Window_Base(new Rectangle(0, 0, 32, 32));
+        try {
+            window.contents.fontFace = this.contents.fontFace;
+            window.contents.fontSize = this.contents.fontSize;
+            const lineHeight = window.phileasGetTextHeight(text ?? "", 0, 0, rect.width);
+            $gameMessage._numLines = Math.max(1, Math.floor(rect.height / Math.max(1, lineHeight || 1)));
+        } finally {
+            window.destroy();
+        }
     };
 
 //-----------------------------------------------------------------------------
@@ -328,19 +259,18 @@
 
         const text = $gameMessage.allText();
 
-        const maxWidth = this.width - this.phileasGetWindowMessageMargin();
-        const wrappedText = getWrappedText(text, maxWidth, this, $gameMessage._numLines).split("\n");
+        const maxWidth = Math.max(1, this.innerWidth - this.phileasGetWindowMessageMargin());
+        const wrappedText = this.getWrappedText(text, maxWidth).split("\n");
 
-        $gameMessage._texts.length = 0;
         $gameMessage._texts = wrappedText.slice(0, $gameMessage._numLines);
-        $gameMessage._nextTexts = $gameMessage._nextTexts.concat(wrappedText.slice($gameMessage._numLines));
+        $gameMessage._nextTexts = ($gameMessage._nextTexts ?? []).concat(wrappedText.slice($gameMessage._numLines));
 
         Origin_startMessage.call(this);
     };
 
     const Origin_Window_Message_startInput = Window_Message.prototype.startInput;
     Window_Message.prototype.startInput = function() {
-        if ($gameMessage._nextTexts.length > 0) {
+        if ($gameMessage._nextTexts?.length > 0) {
             return false;
         }
 
@@ -350,7 +280,7 @@
     if (typeof Window_BookText != "undefined") {
         const Origin_TaaPreparePrintableObjects = Window_BookText.prototype.preparePrintableObjects;
         Window_BookText.prototype.preparePrintableObjects = function(text) {
-            let wrappedText = getWrappedText(text, this.windowWidth() - this.standardPadding(), this);
+            const wrappedText = this.getWrappedText(text, this.windowWidth() - this.standardPadding());
             Origin_TaaPreparePrintableObjects.call(this, wrappedText);
         };
     }
@@ -363,13 +293,15 @@
 
     const Origin_Game_Message_clear = Game_Message.prototype.clear;
     Game_Message.prototype.clear = function() {
-        if (this._nextTexts.length == 0) {
+        if (!this._nextTexts?.length) {
+            this._nextTexts = [];
             Origin_Game_Message_clear.call(this);
             return;
         }
 
-        this._texts = this._nextTexts.slice(0, $gameMessage._numLines);
-        this._nextTexts = this._nextTexts.slice($gameMessage._numLines);
+        const lines = Math.max(1, this._numLines || 1);
+        this._texts = this._nextTexts.slice(0, lines);
+        this._nextTexts = this._nextTexts.slice(lines);
     };
 
 }());

@@ -509,6 +509,41 @@ Phileas_FileManager.queueSaveOperation = function(operation) {
     return pending;
 };
 
+DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+    const globalInfo = this._globalInfo;
+    if (!Array.isArray(globalInfo)) {
+        throw new Error("Wait for the game to finish starting before writing a save.");
+    }
+
+    const saveName = this.makeSavename(savefileId);
+    const previousInfo = globalInfo.slice();
+    const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
+        ? null
+        : await StorageManager.loadZip(saveName);
+    try {
+        return await write(saveName, globalInfo);
+    } catch (error) {
+        if (Object.prototype.hasOwnProperty.call(previousInfo, savefileId)) {
+            globalInfo[savefileId] = previousInfo[savefileId];
+        } else {
+            delete globalInfo[savefileId];
+        }
+        globalInfo.length = previousInfo.length;
+
+        const restoreSave = () => previousZip == null
+            ? StorageManager.remove(saveName)
+            : StorageManager.saveZip(saveName, previousZip);
+        for (const restore of [restoreSave, () => StorageManager.saveObject("global", previousInfo)]) {
+            try {
+                await restore();
+            } catch (restoreError) {
+                console.error("Could not roll back the save:", restoreError);
+            }
+        }
+        throw error;
+    }
+};
+
 // The stock save method does not await its separate catalog write.
 if (DataManager.phileasCatalogWrite === undefined) {
     DataManager.phileasCatalogWrite = null;
@@ -526,9 +561,23 @@ if (DataManager.phileasCatalogWrite === undefined) {
 const Phileas_FileManager_saveGame = DataManager.saveGame;
 DataManager.saveGame = function(savefileId) {
     return Phileas_FileManager.queueSaveOperation(async () => {
-        DataManager.phileasCatalogWrite = null;
-        const result = await Phileas_FileManager_saveGame.call(this, savefileId);
-        await DataManager.phileasCatalogWrite;
+        let preview;
+        const result = await this.phileasWriteNumberedSlot(savefileId, async () => {
+            try {
+                preview = this.phileasPrepareSavePreview?.(savefileId, this.savefileInfo(savefileId));
+            } catch (error) {
+                console.warn("Could not capture the save preview:", error);
+            }
+            DataManager.phileasCatalogWrite = null;
+            const saved = await Phileas_FileManager_saveGame.call(this, savefileId);
+            await DataManager.phileasCatalogWrite;
+            return saved;
+        });
+        if (preview) {
+            const info = this.savefileInfo(savefileId);
+            Promise.resolve().then(() => preview(info))
+                .catch(error => console.warn("Could not store the save preview:", error));
+        }
         return result;
     });
 };
@@ -545,12 +594,18 @@ Phileas_FileManager._importNumberedSave = async function(file) {
     }
 
     const slot = Number(match[1]);
-    const saveName = DataManager.makeSavename(slot);
     const zip = await file.text();
-    const contents = JSON.parse(await StorageManager.zipToJson(zip));
-    const requiredKeys = ["system", "screen", "timer", "switches", "variables", "selfSwitches", "actors", "party", "map", "player"];
-    if (!requiredKeys.every(key => contents?.[key] && typeof contents[key] === "object") ||
-        !Array.isArray(contents.party._actors) || !Array.isArray(contents.actors._data)) {
+    const contents = JsonEx.parse(await StorageManager.zipToJson(zip));
+    const types = {
+        system: Game_System, screen: Game_Screen, timer: Game_Timer, switches: Game_Switches,
+        variables: Game_Variables, selfSwitches: Game_SelfSwitches, actors: Game_Actors,
+        party: Game_Party, map: Game_Map, player: Game_Player
+    };
+    if (!Object.entries(types).every(([key, type]) => contents?.[key] instanceof type) ||
+        !Array.isArray(contents.party._actors) || !Array.isArray(contents.actors._data) ||
+        !contents.actors._data.every(actor => actor == null || actor instanceof Game_Actor) ||
+        !(contents.map._interpreter instanceof Game_Interpreter) ||
+        !(contents.player._followers instanceof Game_Followers)) {
         throw new Error("The file does not contain a complete RPG Maker MZ save.");
     }
 
@@ -566,36 +621,17 @@ Phileas_FileManager._importNumberedSave = async function(file) {
         faces: actors.map(actor => [actor._faceName, actor._faceIndex]),
         playtime: time.map(value => String(value).padStart(2, "0")).join(":"),
         timestamp: Date.now(),
-        phileasScreenshotVersion: 2
+        phileasScreenshotVersion: 3
     };
 
-    return this.queueSaveOperation(async () => {
-        const globalInfo = DataManager._globalInfo;
-        if (!Array.isArray(globalInfo)) {
-            throw new Error("Wait for the game to finish starting before importing a save.");
-        }
-        const previousZip = await StorageManager.loadZip(saveName);
+    return this.queueSaveOperation(() => DataManager.phileasWriteNumberedSlot(slot, async (saveName, globalInfo) => {
         const updatedGlobalInfo = globalInfo.slice();
         updatedGlobalInfo[slot] = info;
-        try {
-            await StorageManager.saveZip(saveName, zip);
-            await StorageManager.saveObject("global", updatedGlobalInfo);
-            globalInfo[slot] = info;
-        } catch (error) {
-            try {
-                if (previousZip == null) {
-                    await StorageManager.remove(saveName);
-                } else {
-                    await StorageManager.saveZip(saveName, previousZip);
-                }
-                await StorageManager.saveObject("global", globalInfo);
-            } catch (restoreError) {
-                console.error("Could not restore the previous save or catalog:", restoreError);
-            }
-            throw error;
-        }
+        await StorageManager.saveZip(saveName, zip);
+        await StorageManager.saveObject("global", updatedGlobalInfo);
+        globalInfo[slot] = info;
         console.log("Save file imported:", file.name);
-    });
+    }));
 };
 
 Phileas_FileManager.importSaveFile = function() {

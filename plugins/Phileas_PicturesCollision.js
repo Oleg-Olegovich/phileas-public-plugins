@@ -157,6 +157,34 @@
         };
     }
 
+    function pictureCorners(sprite) {
+        const { width, height } = sprite._frame;
+        const x = -sprite.anchor.x * width;
+        const y = -sprite.anchor.y * height;
+        return [
+            new Point(x, y), new Point(x + width, y),
+            new Point(x + width, y + height), new Point(x, y + height)
+        ].map(point => sprite.worldTransform.apply(point));
+    }
+
+    function rectanglesOverlap(first, second) {
+        const a = pictureCorners(first);
+        const b = pictureCorners(second);
+        // Project both rectangles onto the normals of their edges.
+        for (const corners of [a, b]) {
+            for (const edge of [corners[1], corners[3]]) {
+                const x = edge.x - corners[0].x;
+                const y = edge.y - corners[0].y;
+                const project = point => point.x * y - point.y * x;
+                const firstRange = a.map(project);
+                const secondRange = b.map(project);
+                if (Math.max(...firstRange) < Math.min(...secondRange) ||
+                    Math.max(...secondRange) < Math.min(...firstRange)) return false;
+            }
+        }
+        return true;
+    }
+
     function picturesCollide(first, second, ignoreTransparentPixels) {
         if (!first || !second) return false;
         const a = first.getBounds();
@@ -165,7 +193,9 @@
         const top = Math.max(a.y, b.y);
         const right = Math.min(a.x + a.width, b.x + b.width);
         const bottom = Math.min(a.y + a.height, b.y + b.height);
-        if (!ignoreTransparentPixels) return right >= left && bottom >= top;
+        if (!ignoreTransparentPixels) {
+            return right >= left && bottom >= top && rectanglesOverlap(first, second);
+        }
         if (right <= left || bottom <= top) return false;
 
         const firstPixel = pixelSampler(first);

@@ -120,8 +120,8 @@
  * 
  * 2. Create a "languages" folder in the root of the project.
  * 
- * 3. In the "languages" folder, create language folders, name
- *    Each folder must match the language code.
+ * 3. Create a folder for each language inside "languages".
+ *    Name each folder after its language code.
  * 
  * 4. Create a "main.json" file in each language folder.
  *    It will store the root properties of the language dictionary.
@@ -145,7 +145,7 @@
  *    <text code>
  *    The text code should lead to the value in the localization files.
  * 
- * 8. The properties specified in "languages/<text code>/main.json",
+ * 8. The properties specified in "languages/<language code>/main.json"
  *    will be at the root of the localization dictionary.
  *    For example, if main is set like this:
  * 
@@ -457,7 +457,7 @@
  *    каждой папки должно совпадать с кодом языка.
  * 
  * 4. В каждой папке языка создайте файл "main.json".
- *    В нём будут хранится корневые свойства словаря языка.
+ *    В нём будут храниться корневые свойства словаря языка.
  *    В корне этого файла должен быть объект (фигурные скобки).
  * 
  * 5. Вы можете добавить другие файлы локализации. Важно, чтобы в каждой
@@ -963,12 +963,19 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         document.title = getText($dataSystem.gameTitle);
     }
 
+    function localizedFileExists(path, encrypted) {
+        if (!encrypted) return Phileas_FileManager.fileExistsSync(path);
+        // A web deployment can use a file stamp generated before encryption.
+        return Phileas_FileManager.fileExistsSync(path + "_") ||
+            (!Utils.isNwjs() && Phileas_FileManager.fileExistsSync(path));
+    }
+
     function getLocalizationImageFolder(folder, filename) {
         const code = getCurrentLanguage().code;
         if (getCurrentLanguageIndex() === 0 || !code) return folder;
         const newFolder = folder + code + "/";
 
-        return Phileas_FileManager.fileExistsSync(newFolder + filename)
+        return localizedFileExists(newFolder + filename, Utils.hasEncryptedImages())
             ? newFolder
             : folder;
     }
@@ -978,7 +985,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         if (getCurrentLanguageIndex() === 0 || !code) return folder;
         const newFolder = folder + code + "/";
 
-        return Phileas_FileManager.fileExistsSync("audio/" + newFolder + filename)
+        return localizedFileExists("audio/" + newFolder + filename, Utils.hasEncryptedAudio())
             ? newFolder
             : folder;
     }
@@ -1278,11 +1285,32 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     });
     PluginManager.registerCommand("Phileas_LanguageLocalisation", "importFromXlsx", runImportFromXlsx);
 
-    async function setLanguageByCommand(params) {
+    const languageChanges = new WeakMap();
+
+    function setLanguageByCommand(params) {
         const id = Number(params["id"]);
-        if (await setLanguage(id)) updateGameTitle();
+        const pending = setLanguage(id).then(changed => {
+            if (changed) updateGameTitle();
+        }).catch(error => console.error("Could not change the language:", error));
+
+        if (this?.setWaitMode) {
+            languageChanges.set(this, pending);
+            this.setWaitMode("phileasLanguage");
+            pending.then(() => {
+                if (languageChanges.get(this) === pending) languageChanges.delete(this);
+            });
+        }
+        return pending;
     }
 
+    const Origin_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasLanguage") {
+            if (languageChanges.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Origin_Game_Interpreter_updateWaitMode.call(this);
+    };
 
 //-----------------------------------------------------------------------------
 // Scenes

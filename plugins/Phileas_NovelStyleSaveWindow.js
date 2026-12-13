@@ -295,12 +295,19 @@
     let $windowItemSizes = null;
  
     let $page = 0;
+    const previewSession = Math.random().toString(36).slice(2);
+    let previewNumber = 0;
 
 
  //-----------------------------------------------------------------------------
  // Main
  
     function getFileName(savefileId, info) {
+        if (info?.phileasScreenshotVersion === 3) {
+            return info.phileasScreenshotId
+                ? $screenshotFolder + savefileId + "-" + info.phileasScreenshotId + ".png"
+                : null;
+        }
         const version = info?.phileasScreenshotVersion === 2 ? "-" + info.timestamp : "";
         return $screenshotFolder + savefileId + version + ".png";
     }
@@ -356,13 +363,13 @@
         await Phileas_FileManager.writeFile(fileName, data);
         if (previousInfo) {
             const previousName = getFileName(savefileId, previousInfo);
-            if (previousName !== fileName) await Phileas_FileManager.removeFile(previousName);
+            if (previousName && previousName !== fileName) await Phileas_FileManager.removeFile(previousName);
         }
     }
 
     function loadScreenshot(savefileId, info) {
         const fileName = getFileName(savefileId, info);
-        return Phileas_FileManager.fileExistsSync(fileName) ? Bitmap.load(fileName) : null;
+        return fileName && globalThis.Phileas_FileManager?.fileExistsSync(fileName) ? Bitmap.load(fileName) : null;
     }
 
     function getWindowItemSizes() {
@@ -590,6 +597,15 @@
         list.select(index < 0 ? -1 : list.index().clamp(0, index));
     };
 
+    Scene_File.prototype.changePageBy = function(offset) {
+        const page = ($page + offset).clamp(0, this.maxPageCount() - 1);
+        if (page !== $page) {
+            this.setPage(page);
+            this.createPageButtons();
+        }
+        this._listWindow.activate();
+    };
+
     Scene_File.prototype.initializePage = function() {
         const list = this._listWindow;
         const index = Math.max(0, list.savefileIdToIndex(this.firstSavefileId()));
@@ -792,14 +808,8 @@
  
         const prevButton = new Sprite_SavelistButton("pageup");
         const nextButton = new Sprite_SavelistButton("pagedown");
-        prevButton.setClickHandler(() => {
-           this.setPage($page - 1); 
-           this.createPageButtons();
-        });
-        nextButton.setClickHandler(() => {
-           this.setPage($page + 1); 
-           this.createPageButtons();
-        });
+        prevButton.setClickHandler(() => this.changePageBy(-1));
+        nextButton.setClickHandler(() => this.changePageBy(1));
         this.addWindow(prevButton);
         this.addWindow(nextButton);
  
@@ -839,6 +849,8 @@
         this._listWindow = new Window_SavefileList(rect);
         this._listWindow.setHandler("ok", this.onSavefileOk.bind(this));
         this._listWindow.setHandler("cancel", this.popScene.bind(this));
+        this._listWindow.setHandler("pageup", () => this.changePageBy(-1));
+        this._listWindow.setHandler("pagedown", () => this.changePageBy(1));
         this._listWindow.setMode(this.mode(), this.needsAutosave());
         this.initializePage();
         this.addWindow(this._listWindow);
@@ -853,27 +865,14 @@
     const Origin_makeSavefileInfo = DataManager.makeSavefileInfo;
     DataManager.makeSavefileInfo = function() {
         const info = Origin_makeSavefileInfo.call(this);
-        info.phileasScreenshotVersion = 2;
+        info.phileasScreenshotVersion = 3;
+        info.phileasScreenshotId = info.timestamp + "-" + previewSession + "-" + ++previewNumber;
         return info;
     };
 
-    const Origin_saveGame = DataManager.saveGame;
-    DataManager.saveGame = async function(savefileId) {
-        const previous = this.savefileInfo(savefileId);
-        let screenshot;
-        try {
-            screenshot = captureScreenshot();
-        } catch (error) {
-            console.warn("Could not capture the save preview:", error);
-        }
-
-        const result = await Origin_saveGame.call(this, savefileId);
-        const info = this.savefileInfo(savefileId);
-        if (screenshot && info) {
-            saveScreenshot(savefileId, info, screenshot, previous)
-                .catch(error => console.warn("Could not store the save preview:", error));
-        }
-        return result;
+    DataManager.phileasPrepareSavePreview = function(savefileId, previous) {
+        const screenshot = captureScreenshot();
+        return screenshot ? info => saveScreenshot(savefileId, info, screenshot, previous) : null;
     };
 
     DataManager.maxSavefiles = function() {

@@ -215,6 +215,21 @@
         return this._lineHeight;
     };
 
+    Window_PhileasCredits.prototype.update = function() {
+        Window_Scrollable.prototype.update.call(this);
+        if (!this.active) return;
+
+        if (Input.isRepeated("down")) {
+            this.smoothScrollBy(0, this._lineHeight);
+        } else if (Input.isRepeated("up")) {
+            this.smoothScrollBy(0, -this._lineHeight);
+        } else if (Input.isRepeated("pagedown")) {
+            this.smoothScrollBy(0, this.innerHeight);
+        } else if (Input.isRepeated("pageup")) {
+            this.smoothScrollBy(0, -this.innerHeight);
+        }
+    };
+
     Window_PhileasCredits.prototype.contentsHeight = function() {
         return Window_Scrollable.prototype.contentsHeight.call(this) + this._lineHeight;
     };

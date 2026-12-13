@@ -120,10 +120,6 @@
 //-----------------------------------------------------------------------------
 // Objects
 
-    Game_Message.prototype.phileasMessageLines = function() {
-        return this._texts.length;
-    };
-
     Game_Message.prototype.phileasIsChoiceOrInput = function() {
         return this.isChoice() || this.isNumberInput();
     };
@@ -145,9 +141,8 @@
     };
 
     Window_NumberInput.prototype.phileasWindowX = function() {
-        return this._messageWindow
-            ? (Graphics.width - this._messageWindow.width) / 2
-            : 0;
+        const message = this._messageWindow;
+        return message ? message.x + (message.parent?.x ?? 0) : 0;
     };
 
     Window_Message.prototype.phileasGetTextStateHeight = function() {
@@ -155,7 +150,12 @@
     };
 
     Window_Message.prototype.phileasWindowHeight = function() {
-        return this.fittingHeight($numVisibleRows);
+        return Math.min(this.fittingHeight($numVisibleRows), Graphics.boxHeight);
+    };
+
+    Window_Message.prototype.phileasInputTop = function(minimumHeight) {
+        const offset = this.padding + this.phileasGetTextStateHeight();
+        return Math.min(offset, Math.max(0, Graphics.boxHeight - minimumHeight));
     };
 
     Window_Message.prototype.phileasOpenForChoice = function() {
@@ -163,20 +163,10 @@
             this.contents.clear();
         }
 
-        if ($gameMessage.isChoice()) {
-            const height = $gameMessage.phileasMessageLines() * this.itemHeight()
-                + this._choiceListWindow.windowHeight();
-
-            if (height > this.height) {
-                this.height = height;
-            }
-        } else if ($gameMessage.isNumberInput()) {
-            const height = $gameMessage.phileasMessageLines() * this.itemHeight()
-                + this._numberInputWindow.windowHeight();
-
-            if (height > this.height) {
-                this.height = height;
-            }
+        const input = $gameMessage.isChoice() ? this._choiceListWindow : this._numberInputWindow;
+        if (input) {
+            const height = this.phileasInputTop(input.fittingHeight(1)) + input.windowHeight();
+            this.height = Math.min(Graphics.boxHeight, Math.max(this.height, height));
         }
 
         this.updatePlacement();
@@ -229,7 +219,7 @@
     Window_Message.prototype.updatePlacement = function() {
         Origin_Window_Message_updatePlacement.call(this);
 
-        this._nameBoxWindow.y = this.y - this._nameBoxWindow.height;
+        this._nameBoxWindow.y = Math.max(0, this.y - this._nameBoxWindow.height);
     };
 
     const Origin_Window_Message_doesContinue = Window_Message.prototype.doesContinue;
@@ -252,14 +242,14 @@
     };
 
     Window_ChoiceList.prototype.windowX = function() {
-        return this._messageWindow
-            ? (Graphics.width - this._messageWindow.width) / 2
-            : 0;
+        const message = this._messageWindow;
+        return message ? message.x + (message.parent?.x ?? 0) : 0;
     };
 
     Window_ChoiceList.prototype.windowY = function() {
-        return this._messageWindow
-            ? this._messageWindow.y + this._messageWindow.phileasGetTextStateHeight() + $gameSystem.windowPadding()
+        const message = this._messageWindow;
+        return message
+            ? message.y + (message.parent?.y ?? 0) + message.phileasInputTop(this.fittingHeight(1))
             : 0;
     };
 
@@ -297,9 +287,10 @@
 
     Window_ChoiceList.prototype.maxLines = function() {
         const total = $gameMessage.choices().length;
-        return $choicesDisplayMode === "limited"
-            ? Math.min($choicesMaxVisible, total)
-            : total;
+        const limit = $choicesDisplayMode === "limited" ? $choicesMaxVisible : total;
+        const top = this._messageWindow?.phileasInputTop(this.fittingHeight(1)) ?? 0;
+        const availableHeight = Graphics.boxHeight - top - this.fittingHeight(0);
+        return Math.min(limit, Math.max(1, Math.floor(availableHeight / this.itemHeight())));
     };
 
     const Origin_Window_NumberInput_start = Window_NumberInput.prototype.start;
@@ -316,7 +307,8 @@
         this.setBackgroundType(2);
 
         this.x = this.phileasWindowX();
-        this.y = this._messageWindow.y + this._messageWindow.phileasGetTextStateHeight() + $gameSystem.windowPadding();
+        const message = this._messageWindow;
+        this.y = message.y + (message.parent?.y ?? 0) + message.phileasInputTop(this.windowHeight());
     };
 
     Window_NumberInput.prototype.windowWidth = function() {

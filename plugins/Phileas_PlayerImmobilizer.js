@@ -142,9 +142,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            stopPlayer = contents.phileasStopPlayer || false;
-        }
+        stopPlayer = saveState && (contents.phileasStopPlayer ?? false);
     };
 
     const Origin_move = Game_Player.prototype.moveByInput;

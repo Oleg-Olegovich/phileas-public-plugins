@@ -804,19 +804,12 @@ const Phileas_PointerPictureTrigger = {};
     function checkPixel(sprite) {
         const touchPos = new Point(TouchInput.x, TouchInput.y);
         const localPos = sprite.worldTransform.applyInverse(touchPos);
-        const bitmap = sprite._bitmap;
-
-        let x = localPos.x;
-        let y = localPos.y;
-
-        if (sprite._anchor.x == 0.5) {
-            x += sprite._frame.width / 2;
-            y += sprite._frame.height / 2;
-        }
-
-        const alpha = bitmap.getAlphaPixel(x, y);
-
-        return alpha !== 0;
+        const bitmap = sprite.bitmap;
+        if (!bitmap?.isReady()) return false;
+        const frame = sprite._frame;
+        const x = Math.floor(localPos.x + sprite.anchor.x * frame.width) + frame.x;
+        const y = Math.floor(localPos.y + sprite.anchor.y * frame.height) + frame.y;
+        return bitmap.getAlphaPixel(x, y) > 0;
     }
 
     function checkPixelByAct(isPixelOpaque, act) {
@@ -866,12 +859,15 @@ const Phileas_PointerPictureTrigger = {};
     const Origin_processTouch = Sprite_Picture.prototype.processTouch;
     Sprite_Picture.prototype.processTouch = function() {
         if (!isPluginEnabled) {
+            this._phileasCapturedPress = false;
+            Origin_processTouch.call(this);
             return;
         }
 
         const picture = $gameScreen.picture(this._pictureId);
 
         if (!picture) {
+            this._phileasCapturedPress = false;
             Origin_processTouch.call(this);
             return;
         }
@@ -894,6 +890,7 @@ const Phileas_PointerPictureTrigger = {};
         const anyClick = !!(clickAct || globalClickAct);
 
         if (!anyEnter && !anyExit && !anyPress && !anyClick) {
+            this._phileasCapturedPress = false;
             delete this._prevEnterArea;
             delete this._prevExitArea;
             Origin_processTouch.call(this);
@@ -903,6 +900,7 @@ const Phileas_PointerPictureTrigger = {};
         if (!this.isClickEnabled()) {
             this._hovered = false;
             this._pressed = false;
+            this._phileasCapturedPress = false;
             delete this._prevEnterArea;
             delete this._prevExitArea;
             return;
@@ -937,27 +935,27 @@ const Phileas_PointerPictureTrigger = {};
         const canPressGlobal = isInArea(globalPressAct);
         const canClickPicture = isInArea(clickAct);
         const canClickGlobal = isInArea(globalClickAct);
-        const hitPressArea = anyPress ? canPressPicture || canPressGlobal : isInside;
-        const hitClickArea = anyClick ? canClickPicture || canClickGlobal : isInside;
-
-        if (isTriggered && (hitPressArea || hitClickArea)) {
-            this._pressed = true;
-
-            if (hitPressArea && anyPress) {
+        if (isTriggered) {
+            this._phileasCapturedPress = canPressPicture || canPressGlobal || canClickPicture || canClickGlobal;
+            this._pressed = this._phileasCapturedPress;
+            this._phileasClickPicture = canClickPicture;
+            this._phileasClickGlobal = canClickGlobal;
+            if (canPressPicture || canPressGlobal) {
                 this.onPress(canPressPicture, canPressGlobal);
             }
         }
 
-        if (this._pressed && isReleased && hitClickArea) {
-            this._pressed = false;
-
-            if (anyClick) {
-                this.onClick(canClickPicture, canClickGlobal);
+        if (this._phileasCapturedPress && isReleased) {
+            const clickPicture = this._phileasClickPicture && canClickPicture;
+            const clickGlobal = this._phileasClickGlobal && canClickGlobal;
+            if (clickPicture || clickGlobal) {
+                this.onClick(clickPicture, clickGlobal);
             }
         }
 
-        if (!TouchInput.isPressed()) {
+        if (!isInside || !TouchInput.isPressed()) {
             this._pressed = false;
+            this._phileasCapturedPress = false;
         }
     };
 
@@ -966,9 +964,7 @@ const Phileas_PointerPictureTrigger = {};
             return false;
         }
 
-        return this._pictureContainer.children.some(sprite =>
-            sprite.isPressed()
-        );
+        return this._pictureContainer.children.some(sprite => sprite._phileasCapturedPress);
     };
 
     const Origin_Scene_Map_isAnyButtonPressed = Scene_Map.prototype.isAnyButtonPressed;

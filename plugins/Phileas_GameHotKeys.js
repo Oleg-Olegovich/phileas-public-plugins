@@ -91,7 +91,7 @@
  *
  * If the plugin has not found the Key name, then it takes the value of Key number.
  *
- * If a keyboard, gamepad, or mouse was pressed during the game, the plugin checks whether a general event or switch is assigned to the key. 
+ * When the player presses a keyboard, gamepad, or mouse button, the plugin checks for an assigned common event or switch.
  * If a general event is assigned, it is executed. It is not recommended to specify a parallel or automatic event. If a switch is assigned, its value is reversed.
  *
  * You can always write to the author if you need other features or even plugins.
@@ -333,14 +333,13 @@
     var parameters = PluginManager.parameters("Phileas_GameHotKeys");
     var commonEventHotKeys = parsePluginParam(parameters["Common events"]);
     var switchHotKeys = parsePluginParam(parameters["Switches"]);
-    var cehkKeyboard = undefined;
-    var cehkGamepad = undefined;
-    var cehkMouse = undefined;
-    var shkKeyboard = undefined;
-    var shkGamepad = undefined;
-    var shkMouse = undefined;
+    var cehkKeyboard = {};
+    var cehkGamepad = {};
+    var cehkMouse = {};
+    var shkKeyboard = {};
+    var shkGamepad = {};
+    var shkMouse = {};
     
-    var blockedEvents = new Set();
     var disableHotKeys = false;
 
     PluginManager.registerCommand("Phileas_GameHotKeys", "setHotKeysState", setHotKeysStateByCommand);
@@ -348,11 +347,7 @@
 //-----------------------------------------------------------------------------
 // MY CODE
     function parsePluginParam(data) {
-        if (data == undefined) {
-            return undefined;
-        }
-        
-        let arr = JSON.parse(data);
+        let arr = JSON.parse(data || "[]");
         for (let i = 0; i < arr.length; ++i) {
             arr[i] = JSON.parse(arr[i]);
         }
@@ -392,8 +387,11 @@
         for (let i = 0; i < commonEventHotKeys.length; ++i) {
             if (commonEventHotKeys[i]["Block"] == "true") {
                 let id = Number(commonEventHotKeys[i]["Common event"]);
-                $dataCommonEvents[id].list.phileasGameHotKeysBlock = true;
-                $dataCommonEvents[id].list.phileasEventId = id;
+                const list = $dataCommonEvents[id]?.list;
+                if (list) {
+                    list.phileasGameHotKeysBlock = true;
+                    list.phileasEventId = id;
+                }
             }
         }
     }
@@ -405,24 +403,40 @@
         setHotKeysDictionaries(switchHotKeys, shkKeyboard, shkGamepad, shkMouse, "Switch");
     }
     
-    function triggerPhileasCommonEvent(id) {
-        if (id == undefined || $dataCommonEvents[id] == undefined) {
-            return;
-        }
-        
-        if ($dataCommonEvents[id].list.phileasGameHotKeysBlock === true) {
-            if (blockedEvents.has(id)) {
-                return;
+    function isCommonEventRunning(id, list) {
+        const roots = [
+            $gameMap?._interpreter, $gameTroop?._interpreter,
+            ...($gameMap?.events() ?? []).map(event => event._interpreter),
+            ...($gameMap?._commonEvents ?? []).map(event => event._interpreter)
+        ];
+        let source;
+        for (const root of roots) {
+            for (let interpreter = root; interpreter; interpreter = interpreter._childInterpreter) {
+                if (!interpreter.isRunning()) continue;
+                if (interpreter._phileasHotKeysEventId === id) return true;
+
+                // Older saves lost the non-index properties on command arrays.
+                if (interpreter._phileasHotKeysEventId === undefined &&
+                    interpreter._list.length === list.length) {
+                    source ??= JSON.stringify(list);
+                    if (JSON.stringify(interpreter._list) === source) return true;
+                }
             }
-            
-            blockedEvents.add(id);
         }
-        
+        return false;
+    }
+
+    function triggerPhileasCommonEvent(id) {
+        const list = $dataCommonEvents?.[id]?.list;
+        if (!list || !$gameTemp) return;
+        if (list.phileasGameHotKeysBlock &&
+            ($gameTemp._commonEventQueue.includes(id) || isCommonEventRunning(id, list))) return;
+
         $gameTemp.reserveCommonEvent(id);
     }
     
     function triggerPhileasSwitch(id) {
-        if (id != undefined) {
+        if (id != undefined && $gameSwitches) {
             let s = $gameSwitches.value(id);
             $gameSwitches.setValue(id, !s);
         }
@@ -456,7 +470,7 @@
     }
     
     function phileasHotKeysKeyDownHandler(event) {
-        triggerPhileasKeyboard(event.keyCode);
+        if (!event.repeat) triggerPhileasKeyboard(event.keyCode);
     }
     
     function phileasHotKeysMouseDownHandler(event) {
@@ -504,22 +518,10 @@
         }
     };
     
-    const Origin_clear = Game_Interpreter.prototype.clear;
-    Game_Interpreter.prototype.clear = function() {
-        if (this._list != undefined && this._list.phileasGameHotKeysBlock === true) {
-            blockedEvents.delete(this._list.phileasEventId);
-        }
-        
-        Origin_clear.call(this);
-    };
-    
-    const Origin_terminate = Game_Interpreter.prototype.terminate;
-    Game_Interpreter.prototype.terminate = function() {
-        if (this._list != undefined && this._list.phileasGameHotKeysBlock === true) {
-            blockedEvents.delete(this._list.phileasEventId);
-        }
-        
-        Origin_terminate.call(this);
+    const Origin_setup = Game_Interpreter.prototype.setup;
+    Game_Interpreter.prototype.setup = function(list, eventId) {
+        Origin_setup.call(this, list, eventId);
+        this._phileasHotKeysEventId = list?.phileasGameHotKeysBlock ? list.phileasEventId : 0;
     };
     
     const Origin_loaded = Scene_Boot.prototype.onDatabaseLoaded;
@@ -536,7 +538,7 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
-        blockedEvents.clear();
+        setHotKeysState(false);
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -549,8 +551,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        setHotKeysState(contents.phileasDisableHotKeys || false);
-        blockedEvents.clear();
+        setHotKeysState(contents.phileasDisableHotKeys ?? false);
     };
     
 }());

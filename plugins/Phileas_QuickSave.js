@@ -475,6 +475,53 @@
     let quickSaveInProgress = null;
     let quickLoadInProgress = null;
 
+    if (!DataManager.phileasQueueSaveOperation) {
+        let queue = Promise.resolve();
+        DataManager.phileasQueueSaveOperation = function(operation) {
+            const files = globalThis.Phileas_FileManager;
+            if (files) return files.queueSaveOperation(operation);
+            const pending = queue.then(operation);
+            queue = pending.catch(() => {});
+            return pending;
+        };
+    }
+
+    // This plugin also runs without File Manager.
+    DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+        const globalInfo = this._globalInfo;
+        if (!Array.isArray(globalInfo)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+
+        const saveName = this.makeSavename(savefileId);
+        const previousInfo = globalInfo.slice();
+        const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
+            ? null
+            : await StorageManager.loadZip(saveName);
+        try {
+            return await write(saveName, globalInfo);
+        } catch (error) {
+            if (Object.prototype.hasOwnProperty.call(previousInfo, savefileId)) {
+                globalInfo[savefileId] = previousInfo[savefileId];
+            } else {
+                delete globalInfo[savefileId];
+            }
+            globalInfo.length = previousInfo.length;
+
+            const restoreSave = () => previousZip == null
+                ? StorageManager.remove(saveName)
+                : StorageManager.saveZip(saveName, previousZip);
+            for (const restore of [restoreSave, () => StorageManager.saveObject("global", previousInfo)]) {
+                try {
+                    await restore();
+                } catch (restoreError) {
+                    console.error("Could not roll back the save:", restoreError);
+                }
+            }
+            throw error;
+        }
+    };
+
     function canSaveOnMap() {
         const scene = SceneManager._scene;
         return scene instanceof Scene_Map && scene.isActive() && $gameSystem.isSaveEnabled();
@@ -510,15 +557,31 @@
 
         quickSaveInProgress = (async () => {
             assertSaveName($saveFileName);
-            $gameSystem.onBeforeSave();
             const slot = this.tryGetSavefileId($saveFileName);
-            if (slot !== null) {
-                await this.saveGame(slot);
-                await this.phileasCatalogWrite;
-            } else {
-                const contents = this.makeSaveContents();
-                await Promise.all([StorageManager.saveObject($saveFileName, contents), rememberGlobalData()]);
-            }
+            const system = $gameSystem;
+            const save = async () => {
+                if (system !== $gameSystem) return false;
+                system.onBeforeSave();
+                if (slot !== null) {
+                    if (globalThis.Phileas_FileManager) {
+                        await this.saveGame(slot);
+                    } else {
+                        await this.phileasWriteNumberedSlot(slot, async () => {
+                            this.phileasCatalogWrite = null;
+                            await this.saveGame(slot);
+                            await this.phileasCatalogWrite;
+                        });
+                    }
+                } else {
+                    const contents = this.makeSaveContents();
+                    await Promise.all([StorageManager.saveObject($saveFileName, contents), rememberGlobalData()]);
+                }
+                return true;
+            };
+            const saved = slot !== null && globalThis.Phileas_FileManager
+                ? await save()
+                : await this.phileasQueueSaveOperation(save);
+            if (!saved) return;
             SoundManager.playSave();
             return 0;
         })().catch(error => {
@@ -542,17 +605,15 @@
 
     DataManager.executeQuickLoad = async function() {
         assertSaveName($saveFileName);
-        await quickSaveInProgress;
-        const load = async () => {
+        if (quickSaveInProgress) await quickSaveInProgress;
+        return this.phileasQueueSaveOperation(async () => {
             const contents = await StorageManager.loadObject($saveFileName);
             if (SceneManager._scene instanceof Scene_Map || SceneManager._stack?.includes(Scene_Map)) {
                 await rememberGlobalData();
             }
             this.phileasRestoreSaveContents(contents);
             return 0;
-        };
-        const files = globalThis.Phileas_FileManager;
-        return files?.queueSaveOperation ? files.queueSaveOperation(load) : load();
+        });
     };
 
     // Quick Save also works independently of Save Manager.

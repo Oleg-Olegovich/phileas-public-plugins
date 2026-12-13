@@ -90,7 +90,7 @@
 //-----------------------------------------------------------------------------
 // MY CODE:
 
-    let $savedStates = {};
+    const $savedStates = new Map();
     const $isImportedDefined = typeof Imported !== "undefined";
     
 
@@ -111,14 +111,14 @@
     }
 
     function restoreByKey(interpreter, stateKey) {
-        const state = $savedStates[stateKey];
+        const state = $savedStates.get(stateKey);
 
         if (!state) {
             return;
         }
 
         restore(interpreter, state);
-        delete $savedStates[stateKey];
+        $savedStates.delete(stateKey);
     }
 
     Game_Temp.prototype.setLastSelectedChoice = function(choice) {
@@ -145,15 +145,22 @@
         return this._savedInterpreter;
     };
 
-    Game_Interpreter.prototype.getStateKey = function() {
-        const eventId = this._eventId;
+    function mapInterpreters() {
+        return [
+            $gameMap._interpreter,
+            ...$gameMap.events().map(event => event._interpreter),
+            ...$gameMap._commonEvents.map(event => event._interpreter)
+        ].filter(Boolean);
+    }
 
-        if (this === $gameMap._interpreter) {
+    function originalStateKey(interpreter) {
+        const eventId = interpreter._eventId;
+        if (interpreter === $gameMap._interpreter) {
             return `map:${$gameMap._mapId}:${eventId}`;
         }
         
-        if (this._commonEventId != undefined) {
-            return `common:${this._commonEventId}:${this._depth}`;
+        if (interpreter._commonEventId != undefined) {
+            return `common:${interpreter._commonEventId}:${interpreter._depth}`;
         }
 
         const eventObject = $gameMap.event(eventId);
@@ -163,13 +170,40 @@
         }
 
         const pageId = eventObject._pageIndex;
-        return `event:${$gameMap._mapId}:${eventId}:${this._depth}:${pageId || 0}`;
+        return `event:${$gameMap._mapId}:${eventId}:${interpreter._depth}:${pageId || 0}`;
+    }
+
+    Game_Interpreter.prototype.getStateKey = function() {
+        if (this._depth > 0) {
+            for (const root of mapInterpreters()) {
+                for (let child = root._childInterpreter; child; child = child._childInterpreter) {
+                    if (this === child) {
+                        const key = originalStateKey(root);
+                        if (key) return key + ":child:" + this._depth;
+                    }
+                }
+            }
+        }
+        return originalStateKey(this);
     };
 
     Game_Interpreter.prototype.restoreState = function() {
         const stateKey = this.getStateKey();
-        restoreByKey(this, stateKey);
+        restoreByKey(this, $savedStates.has(stateKey) ? stateKey : originalStateKey(this));
     };
+
+    function recoverUnkeyedChoice(state) {
+        const matches = [];
+        for (const root of mapInterpreters()) {
+            for (let interpreter = root; interpreter; interpreter = interpreter._childInterpreter) {
+                if (interpreter._depth === state.depth && interpreter._waitMode === "message" &&
+                    interpreter._index === state.index + 1 && interpreter._list?.[state.index]?.code === 102) {
+                    matches.push(interpreter);
+                }
+            }
+        }
+        return matches.length === 1 ? matches[0].getStateKey() : null;
+    }
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
@@ -189,7 +223,7 @@
 
     const Origin_Game_Interpreter_update = Game_Interpreter.prototype.update;
     Game_Interpreter.prototype.update = function() {
-        if (this.isRunning()) {
+        if ($savedStates.size && this.isRunning()) {
             this.restoreState();
         }
     
@@ -263,7 +297,8 @@
         Origin_Scene_Map_update.call(this);
 
         const isTriggered = Input.isTriggered("escape") || Input.isTriggered("menu") || TouchInput.isCancelled();
-        const isEnabled = $gameMessage.isBusy() && $gameSystem.isMenuEnabled() && !Video.isPlaying();
+        const isEnabled = this.isActive() && !SceneManager.isSceneChanging() &&
+            $gameMessage.isBusy() && this.isMenuEnabled();
 
         if (isTriggered && isEnabled) {
             this.callMenu();
@@ -271,7 +306,7 @@
     };
 
     Scene_Map.prototype.isMenuEnabled = function() {
-        return $gameSystem.isMenuEnabled();
+        return $gameSystem.isMenuEnabled() && !Video.isPlaying();
     };
 
     const Origin_DataManager_makeSaveContents = DataManager.makeSaveContents;
@@ -300,7 +335,7 @@
     DataManager.extractSaveContents = function(contents) {
         Origin_DataManager_extractSaveContents.call(this, contents);
 
-        $savedStates = {};
+        $savedStates.clear();
 
         if (!contents.interpreters) {
             if (contents.message) {
@@ -311,14 +346,10 @@
         }
 
         contents.interpreters.forEach(function(item) {
-            const stateKey = item.stateKey;
             const state = item.state;
-
-            if (!stateKey || !state) {
-                return;
-            }
-
-            $savedStates[stateKey] = state;
+            if (!state) return;
+            const key = item.stateKey || recoverUnkeyedChoice(state);
+            if (key) $savedStates.set(key, state);
         });
     };
 

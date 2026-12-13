@@ -144,10 +144,8 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            horizontalInversion = contents.phileasHorizontalInversion || false;
-            verticalInversion = contents.phileasVerticalInversion || false;
-        }
+        horizontalInversion = saveState && (contents.phileasHorizontalInversion ?? false);
+        verticalInversion = saveState && (contents.phileasVerticalInversion ?? false);
     };
     
     const Origin_setupNewGame = DataManager.setupNewGame;

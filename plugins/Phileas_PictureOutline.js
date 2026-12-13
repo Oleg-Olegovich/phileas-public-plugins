@@ -512,22 +512,19 @@
     function addBitmapOutline(faceBitmap) {
         const sprite = new Sprite(faceBitmap);
         sprite.filters = [phileasFaceFilter];
-    
-        const renderTexture = PIXI.RenderTexture.create({ width: sprite.width, height: sprite.height });
-        Graphics.app.renderer.render(sprite, renderTexture);
-    
-        const newBitmap = new Bitmap(sprite.width, sprite.height);
-        const canvas = Graphics.app.renderer.extract.canvas(renderTexture);
-        newBitmap.context.drawImage(canvas, 0, 0);
-        newBitmap.baseTexture.update();
-    
-        return newBitmap;
-    }
-    
-    function processFaceBitmap(bitmap, sx, sy, sw, sh) {
-        let newBitmap = new Bitmap(sw, sh);
-        newBitmap.blt(bitmap, sx, sy, sw, sh, 0, 0);
-        return addBitmapOutline(newBitmap);
+        let renderTexture;
+        try {
+            renderTexture = PIXI.RenderTexture.create({ width: sprite.width, height: sprite.height });
+            const renderer = Graphics.app.renderer;
+            renderer.render(sprite, renderTexture);
+            const canvas = renderer.extract.canvas(renderTexture);
+            faceBitmap.clear();
+            faceBitmap.context.drawImage(canvas, 0, 0);
+            faceBitmap.baseTexture.update();
+        } finally {
+            renderTexture?.destroy(true);
+            sprite.destroy();
+        }
     }
     
     function removeBakedOutline(sprite) {
@@ -636,22 +633,29 @@
     Window_Base.prototype.drawFace = function(faceName, faceIndex, x, y, width, height) {
         width = width || ImageManager.faceWidth;
         height = height || ImageManager.faceHeight;
-        let bitmap = ImageManager.loadFace(faceName);
+        const bitmap = ImageManager.loadFace(faceName);
         const pw = ImageManager.faceWidth;
         const ph = ImageManager.faceHeight;
         const sw = Math.min(width, pw);
         const sh = Math.min(height, ph);
         const dx = Math.floor(x + Math.max(width - pw, 0) / 2);
         const dy = Math.floor(y + Math.max(height - ph, 0) / 2);
-        let sx = Math.floor((faceIndex % 4) * pw + (pw - sw) / 2);
-        let sy = Math.floor(Math.floor(faceIndex / 4) * ph + (ph - sh) / 2);
+        const sx = Math.floor((faceIndex % 4) * pw + (pw - sw) / 2);
+        const sy = Math.floor(Math.floor(faceIndex / 4) * ph + (ph - sh) / 2);
     
-        if (phileasFaceFilter != null) {
-            bitmap = processFaceBitmap(bitmap, sx, sy, sw, sh);
-            sx = sy = 0;
+        if (!phileasFaceFilter) {
+            this.contents.blt(bitmap, sx, sy, sw, sh, dx, dy);
+            return;
         }
-    
-        this.contents.blt(bitmap, sx, sy, sw, sh, dx, dy);
+
+        const outlined = new Bitmap(sw, sh);
+        try {
+            outlined.blt(bitmap, sx, sy, sw, sh, 0, 0);
+            addBitmapOutline(outlined);
+            this.contents.blt(outlined, 0, 0, sw, sh, dx, dy);
+        } finally {
+            outlined.destroy();
+        }
     };
     
     const Origin_makeSaveContents = DataManager.makeSaveContents;

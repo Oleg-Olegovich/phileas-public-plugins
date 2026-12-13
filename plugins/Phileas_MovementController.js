@@ -294,12 +294,10 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            stopPlayer = contents.phileasStopPlayer || false;
-            stopEvents = contents.phileasStopEvents || false;
-            horizontalInversion = contents.phileasHorizontalInversion || false;
-            verticalInversion = contents.phileasVerticalInversion || false;
-        }
+        stopPlayer = saveState && (contents.phileasStopPlayer ?? false);
+        stopEvents = saveState && (contents.phileasStopEvents ?? false);
+        horizontalInversion = saveState && (contents.phileasHorizontalInversion ?? false);
+        verticalInversion = saveState && (contents.phileasVerticalInversion ?? false);
     };
 
     const Origin_moveByInput = Game_Player.prototype.moveByInput;

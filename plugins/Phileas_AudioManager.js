@@ -836,9 +836,15 @@
         const folder = dir.replace(/^audio\/bgm(?:\/|$)/, "").replace(/\/+$/, "");
         const prefix = folder ? folder + "/" : "";
         const extension = AudioManager.audioFileExt();
-        const files = Phileas_FileManager.getFilesInDirectory(dir)
-            .filter(file => file.endsWith(extension))
-            .map(file => prefix + file.slice(0, -extension.length));
+        const encrypted = Utils.hasEncryptedAudio();
+        const extensions = encrypted ? [extension + "_"] : [extension];
+        if (encrypted && !Utils.isNwjs()) extensions.push(extension);
+        const tracks = new Set();
+        for (const file of Phileas_FileManager.getFilesInDirectory(dir)) {
+            const suffix = extensions.find(value => file.endsWith(value));
+            if (suffix) tracks.add(prefix + file.slice(0, -suffix.length));
+        }
+        const files = [...tracks];
 
         if (files.length > 0) {
             this.launchPlaylist(files, random, loop, volume, pitch, pan);
@@ -895,6 +901,13 @@
             this.cleanupSe();
             return buffer;
         }
+    };
+
+    const Origin_AudioManager_stopSe = AudioManager.stopSe;
+    AudioManager.stopSe = function() {
+        Origin_AudioManager_stopSe.call(this);
+        loopingSeBuffer = null;
+        if ($gameSystem) $gameSystem._loopingSE = null;
     };
 
     Game_System.prototype.update = function() {

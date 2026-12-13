@@ -262,14 +262,54 @@
         };
     }
 
-    let operationQueue = Promise.resolve();
     const waiting = new WeakSet();
 
-    function queueOperation(operation) {
-        const pending = operationQueue.then(operation);
-        operationQueue = pending.catch(() => {});
-        return pending;
+    if (!DataManager.phileasQueueSaveOperation) {
+        let queue = Promise.resolve();
+        DataManager.phileasQueueSaveOperation = function(operation) {
+            const files = globalThis.Phileas_FileManager;
+            if (files) return files.queueSaveOperation(operation);
+            const pending = queue.then(operation);
+            queue = pending.catch(() => {});
+            return pending;
+        };
     }
+
+    // This plugin also runs without File Manager.
+    DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+        const globalInfo = this._globalInfo;
+        if (!Array.isArray(globalInfo)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+
+        const saveName = this.makeSavename(savefileId);
+        const previousInfo = globalInfo.slice();
+        const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
+            ? null
+            : await StorageManager.loadZip(saveName);
+        try {
+            return await write(saveName, globalInfo);
+        } catch (error) {
+            if (Object.prototype.hasOwnProperty.call(previousInfo, savefileId)) {
+                globalInfo[savefileId] = previousInfo[savefileId];
+            } else {
+                delete globalInfo[savefileId];
+            }
+            globalInfo.length = previousInfo.length;
+
+            const restoreSave = () => previousZip == null
+                ? StorageManager.remove(saveName)
+                : StorageManager.saveZip(saveName, previousZip);
+            for (const restore of [restoreSave, () => StorageManager.saveObject("global", previousInfo)]) {
+                try {
+                    await restore();
+                } catch (restoreError) {
+                    console.error("Could not roll back the save:", restoreError);
+                }
+            }
+            throw error;
+        }
+    };
 
     function assertSaveName(name) {
         if (typeof name !== "string" || !name || /[.\s]$|[<>:"/\\|?*\x00-\x1f]/.test(name)
@@ -306,29 +346,33 @@
         $settings.autosave = $defaultSettings.autosave;
     };
 
-    Game_System.prototype.saveGame = function(file) {
-        return queueOperation(async () => {
-            assertSaveName(file);
+    Game_System.prototype.saveGame = async function(file) {
+        assertSaveName(file);
+        const slot = DataManager.saveManagerTryGetSavefileId(file);
+        const save = async () => {
             if (this !== $gameSystem) return;
             this.onBeforeSave();
-            const slot = DataManager.saveManagerTryGetSavefileId(file);
             if (slot !== null) {
-                const result = await DataManager.saveGame(slot);
-                await DataManager.phileasCatalogWrite;
-                return result;
+                if (globalThis.Phileas_FileManager) return DataManager.saveGame(slot);
+                return DataManager.phileasWriteNumberedSlot(slot, async () => {
+                    DataManager.phileasCatalogWrite = null;
+                    const result = await DataManager.saveGame(slot);
+                    await DataManager.phileasCatalogWrite;
+                    return result;
+                });
             }
             const contents = DataManager.makeSaveContents();
             await Promise.all([StorageManager.saveObject(file, contents), rememberGlobalData()]);
             return 0;
-        });
+        };
+        // File Manager already queues DataManager.saveGame for numbered slots.
+        return slot !== null && globalThis.Phileas_FileManager
+            ? save()
+            : DataManager.phileasQueueSaveOperation(save);
     };
 
-    Game_System.prototype.loadGame = function(file) {
-        return queueOperation(async () => {
-            if (this !== $gameSystem) return;
-            await DataManager.executeSaveManagerLoad(file);
-            DataManager.onSaveManagerLoadSuccess();
-        });
+    Game_System.prototype.loadGame = async function(file) {
+        await DataManager.executeSaveManagerLoad(file, this);
     };
 
 
@@ -426,16 +470,16 @@
         }
     };
 
-    DataManager.executeSaveManagerLoad = async function(saveName) {
+    DataManager.executeSaveManagerLoad = async function(saveName, system) {
         assertSaveName(saveName);
-        const load = async () => {
+        return this.phileasQueueSaveOperation(async () => {
+            if (system && system !== $gameSystem) return;
             const contents = await StorageManager.loadObject(saveName);
             await rememberGlobalData();
             this.phileasRestoreSaveContents(contents);
+            if (system) this.onSaveManagerLoadSuccess();
             return 0;
-        };
-        const files = globalThis.Phileas_FileManager;
-        return files?.queueSaveOperation ? files.queueSaveOperation(load) : load();
+        });
     };
 
     DataManager.onSaveManagerLoadSuccess = function() {
