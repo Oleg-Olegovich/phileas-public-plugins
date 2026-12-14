@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2023.August.9 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Keep the window aliases local and translate the coordinate labels
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Allows you to set custom name input window sizes and coordinates.
+ * @plugindesc v1.0.1 Allows you to set custom name input window sizes and coordinates.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -58,7 +59,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Позволяет задать пользовательские размеры и координаты окна ввода имени.
+ * @plugindesc v1.0.1 Позволяет задать пользовательские размеры и координаты окна ввода имени.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -82,13 +83,13 @@
  * @default 0
  *
  * @param windowX
- * @text X coordinate
+ * @text Координата X
  * @desc X-координата верхнего левого угла окна
  * @type number
  * @default 0
  *
  * @param windowY
- * @text Y coordinate
+ * @text Координата Y
  * @desc Y-координата верхнего левого угла окна
  * @type number
  * @default 0
@@ -130,7 +131,7 @@
         return plaginValue;
     }
 
-    Origin_editWindowRect = Scene_Name.prototype.editWindowRect;
+    const Origin_editWindowRect = Scene_Name.prototype.editWindowRect;
     Scene_Name.prototype.editWindowRect = function() {
         var rect = Origin_editWindowRect.call(this);
         rect.width = calculateSize(rect.width, nameWindowWidth);
@@ -140,7 +141,7 @@
         return rect;
     };
 
-    Origin_inputWindowRect = Scene_Name.prototype.inputWindowRect;
+    const Origin_inputWindowRect = Scene_Name.prototype.inputWindowRect;
     Scene_Name.prototype.inputWindowRect = function() {
         var rect = Origin_inputWindowRect.call(this);
         rect.width = calculateSize(rect.width, inputWindowWidth);

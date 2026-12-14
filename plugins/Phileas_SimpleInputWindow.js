@@ -18,10 +18,11 @@
 // 2026.March.08 Ver1.3.5 Fixed digit input
 //                        Added "Blur the background" and "Background Opacity" options
 // 2026.December.13 Ver1.3.6 Fix grid navigation, input limits, and keyboard cleanup
+// 2026.December.14 Ver1.3.7 Accept empty variable input when allowed and reject inconsistent length bounds
 
 /*:
  * @target MZ
- * @plugindesc v1.3.6 Input window for names and variable values
+ * @plugindesc v1.3.7 Input window for names and variable values
  * @author Phileas
  *
  * @command nameInput
@@ -250,6 +251,8 @@
  * The plugin provides 2 commands:
  * - Enter a name
  * - Enter a variable value
+ * For variables, a minimum length of zero permits an empty string. The
+ * engine's variable getter returns 0 for an empty string.
  * 
  * When direct keyboard input is disabled, use the arrow keys to move through
  * the grid, Z to confirm, and X to delete a character. Escape cancels when allowed.
@@ -274,7 +277,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.6 Окно ввода имён и значений переменных
+ * @plugindesc v1.3.7 Окно ввода имён и значений переменных
  * @author Phileas
  *
  * @command nameInput
@@ -503,6 +506,8 @@
  * Плагин предоставляет 2 команды:
  * - Ввод имени
  * - Ввод в переменную
+ * Для переменной минимальная длина 0 разрешает пустую строку.
+ * При чтении пустой строки метод движка возвращает 0.
  * 
  * Если прямой ввод с клавиатуры выключен, перемещайтесь по сетке стрелками,
  * подтверждайте выбор клавишей Z и удаляйте символы клавишей X. Если отмена
@@ -615,9 +620,14 @@ const PHILEAD_EN_RU_MAP = {
     function handleInputCommand(actorId, showFace, variableId, params) {
         const language = params["language"];
         const keyMap = params["keyMap"];
-        const additionalKeyMaps = JSON.parse(params["additionalKeyMaps"]);
-        const minLength = Number(params["minLength"]);
-        const maxLength = Number(params["maxLength"]);
+        const additionalKeyMaps = JSON.parse(params["additionalKeyMaps"] || "[]");
+        const minLength = Number(params["minLength"] ?? 1);
+        const maxLength = Number(params["maxLength"] ?? 10);
+        if (!Number.isInteger(minLength) || !Number.isInteger(maxLength) ||
+            minLength < 0 || maxLength < 1 || minLength > maxLength) {
+            console.warn("Simple Input Window: expected 0 <= minimum length <= maximum length and maximum length >= 1.");
+            return;
+        }
         const allowCancel = params["allowCancel"] == "true";
         const allowSpace = params["allowSpace"] == "true";
         const keyboardInput = params["keyboardInput"] == "true";
@@ -875,7 +885,7 @@ Scene_PhileasInput.prototype.onInputOk = function() {
     }
 
     if (this._actor == undefined) {
-        if (!isNaN(Number(value))) {
+        if (value !== "" && !isNaN(Number(value))) {
             value = Number(value);
         }
 
@@ -1196,7 +1206,7 @@ Window_PhileasInput.prototype.onNameOk = function() {
         return;
     }
 
-    if (word === "") {
+    if (word === "" && this._editWindow._actor) {
         if (this._editWindow.restoreDefault()) {
             this.playOkSound();
         } else {
@@ -1240,7 +1250,8 @@ Window_PhileasEdit.prototype.setup = function(actor, variableId, maxLength, clea
     if (clear === true) {
         this._name = "";
     } else if (actor == undefined) {
-        this._name = String($gameVariables.value(variableId)).slice(0, this._maxLength);
+        const value = $gameVariables._data[variableId] === "" ? "" : $gameVariables.value(variableId);
+        this._name = String(value).slice(0, this._maxLength);
     } else {
         this._name = actor.name().slice(0, this._maxLength);
     }

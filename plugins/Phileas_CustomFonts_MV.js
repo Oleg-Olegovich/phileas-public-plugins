@@ -4,15 +4,17 @@
 // [Update History]
 // 2024.April.21 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Declare RPG Maker MV as the target engine
+// 2026.December.14 Ver1.0.2 Handle empty font settings and restore defaults for font entries
 
 /*:
  * @target MV
- * @plugindesc v1.0.1 Assigns custom fonts to custom font families
+ * @plugindesc v1.0.2 Assigns custom fonts to custom font families
  * @author Phileas
  *
  * @param fonts
  * @text Fonts
  * @type struct<FontStruct>[]
+ * @default []
  * 
  * @help
  * The feature is useful if you use plugins that work with fonts. For example, a library plugin or a questlog.
@@ -33,21 +35,22 @@
 /*~struct~FontStruct:
  * @param Filename
  * @text Filename
- * @dyfault mplus-2p-bold-sub.ttf
+ * @default mplus-2p-bold-sub.ttf
  *
  * @param Family
  * @text Family
- * @dyfault MyFont
+ * @default MyFont
  */
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.1 Назначает кастомные шрифты кастомным семействам шрифтов
+ * @plugindesc v1.0.2 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *
  * @param fonts
  * @text Шрифты
  * @type struct<FontStruct>[]
+ * @default []
  * 
  * @help
  * Функция полезна, если вы используете плагины, которые работают со шрифтами. Например, плагин библиотеки или квестлога.
@@ -68,17 +71,18 @@
 /*~struct~FontStruct:ru
  * @param Filename
  * @text Файл
- * @dyfault mplus-2p-bold-sub.ttf
+ * @default mplus-2p-bold-sub.ttf
  *
  * @param Family
  * @text Семейство
- * @dyfault MyFont
+ * @default MyFont
  */
 
 (function() {
 
     function loadFont(name, url) {
-        var newFont = new FontFace(name, `url(fonts/${url})`);
+        var fontUrl = url.split("/").map(encodeURIComponent).join("/");
+        var newFont = new FontFace(name, `url("fonts/${fontUrl}")`);
         newFont.load().then(function(loadedFace) {
             document.fonts.add(loadedFace);
         }).catch(function(error) {
@@ -87,11 +91,11 @@
     }
 
     var parameters = PluginManager.parameters("Phileas_CustomFonts_MV");
-    var fonts = JSON.parse(parameters["fonts"]);
+    var fonts = JSON.parse(parameters["fonts"] || "[]");
     for (let i = 0; i < fonts.length; ++i) {
-        fonts[i] = JSON.parse(fonts[i]);
-        fonts[i].Filename = fonts[i].Filename.trim();
-        fonts[i].Family = fonts[i].Family.trim();
-        loadFont(fonts[i].Family, fonts[i].Filename);
+        const font = JSON.parse(fonts[i]);
+        const filename = (font.Filename || "").trim();
+        const family = (font.Family || "").trim();
+        if (filename && family) loadFont(family, filename);
     }
 }());

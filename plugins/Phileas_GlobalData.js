@@ -4,10 +4,11 @@
 // [Update History]
 // 2026.February.14 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Serialize global writes and load global values before applying them
+// 2026.December.14 Ver1.0.2 Await global writes in events and preserve the active game when a write fails
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.2 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -155,6 +156,7 @@
  *
  * It saves global data on game exit or restart, on standard saves and loads,
  * and when saving or loading during play with Phileas' Quick Save or Save Manager.
+ * A failed global write aborts the save or load operation.
  * 
  * However, I cannot guarantee that data will be saved
  * if the game process is terminated abruptly via Task Manager
@@ -164,6 +166,7 @@
  *
  * Command:
  *     Save Data
+ *     The event waits for the write to finish.
  * Script:
  *     GlobalDataManager.saveData();
  * 
@@ -248,7 +251,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.2 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *
@@ -398,6 +401,7 @@
  * Плагин сохраняет данные при выходе из игры и перезапуске, при штатном
  * сохранении и загрузке, а также при сохранении и загрузке во время игры
  * через Phileas' Quick Save и Save Manager.
+ * Ошибка записи глобальных данных прерывает сохранение или загрузку.
  * Однако я не могу гарантировать сохранение данных при внезапном завершении
  * процесса игры через диспетчер задач или при закрытии вкладки браузера с игрой.
  * 
@@ -405,6 +409,7 @@
  * 
  * Команда:
  *     Сохранить данные
+ *     Событие ждёт завершения записи.
  * Скрипт:
  *     GlobalDataManager.saveData();
  * 
@@ -499,15 +504,29 @@ function GlobalDataManager() {
 GlobalDataManager.saveData = function() {
     if (!$gameSwitches || !$gameVariables) return this.loadData();
     const content = this.makeGlobalSaveContent();
-    this._cachedContent = content;
-    this._loaded = true;
 
     const pending = this._saveQueue.catch(() => {})
-        .then(() => StorageManager.saveObject(this._globalSaveFileName, content));
+        .then(() => StorageManager.saveObject(this._globalSaveFileName, content))
+        .then(result => {
+            this._cachedContent = content;
+            this._loaded = true;
+            return result;
+        });
     this._saveQueue = pending;
     pending.catch(error => console.warn("Phileas Global Data could not save:", error));
 
     return pending;
+};
+
+GlobalDataManager.saveBeforeSlot = async function(system) {
+    const checkActiveGame = () => {
+        if (system !== $gameSystem) {
+            throw new Error("The active game changed before the slot could be saved.");
+        }
+    };
+    checkActiveGame();
+    await this.saveData();
+    checkActiveGame();
 };
 
 GlobalDataManager.loadData = function() {
@@ -647,6 +666,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     const $parameters = PluginManager.parameters("Phileas_GlobalData");
     GlobalDataManager._globalSwitchIds = parsePluginParamArray($parameters["globalSwitches"]);
     GlobalDataManager._globalVariableIds = parsePluginParamArray($parameters["globalVariables"]);
+    const pendingCommandWrites = new WeakMap();
 
 
 //-----------------------------------------------------------------------------
@@ -663,7 +683,15 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     PluginManager.registerCommand("Phileas_GlobalData", "clearAllData", clearAllData);
 
     function saveData() {
-        GlobalDataManager.saveData();
+        const pending = GlobalDataManager.saveData();
+        if (!(this instanceof Game_Interpreter)) return;
+
+        pendingCommandWrites.set(this, pending);
+        this.setWaitMode("phileasGlobalData");
+        const finish = () => {
+            if (pendingCommandWrites.get(this) === pending) pendingCommandWrites.delete(this);
+        };
+        pending.then(finish, finish);
     }
 
     function addSwitchData(params) {
@@ -746,11 +774,20 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     };
 
     const Original_DataManager_saveGame = DataManager.saveGame;
-    DataManager.saveGame = function(savefileId) {
-        return Promise.all([
-            Original_DataManager_saveGame.call(this, savefileId),
-            GlobalDataManager.saveData().catch(() => {})
-        ]).then(([result]) => result);
+    DataManager.saveGame = async function(savefileId) {
+        if (!globalThis.Phileas_FileManager?.handlesGlobalDataSave) {
+            await GlobalDataManager.saveBeforeSlot($gameSystem);
+        }
+        return Original_DataManager_saveGame.call(this, savefileId);
+    };
+
+    const Original_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasGlobalData") {
+            if (pendingCommandWrites.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Original_Game_Interpreter_updateWaitMode.call(this);
     };
 
     const Original_DataManager_loadGlobalInfo = DataManager.loadGlobalInfo;
@@ -781,7 +818,10 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     const Original_Scene_Load_executeLoad = Scene_Load.prototype.executeLoad;
     Scene_Load.prototype.executeLoad = function(savefileId) {
-        GlobalDataManager.saveData().catch(() => {}).then(() => Original_Scene_Load_executeLoad.call(this, savefileId));
+        return GlobalDataManager.saveData().then(
+            () => Original_Scene_Load_executeLoad.call(this, savefileId),
+            () => this.onLoadFailure()
+        );
     };
 
 }());

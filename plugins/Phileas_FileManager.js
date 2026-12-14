@@ -8,10 +8,11 @@
 // 2025.April.23 Ver1.0.3 When writing a file, non-existent folders are created from its path
 // 2025.June.09 Ver1.1.0 Switched web storage from localStorage to IndexedDB (Web)
 // 2026.December.13 Ver1.1.1 Validate imported and numbered saves before replacing game data
+// 2026.December.14 Ver1.1.2 Keep Global Data writes inside the numbered save queue
 
 /*:
  * @target MZ
- * @plugindesc 1.1.1 Cross-platform file manager
+ * @plugindesc 1.1.2 Cross-platform file manager
  * @author Phileas
  * 
  * @param updateStamp
@@ -85,7 +86,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc 1.1.1 Кроссплатформенный менеджер файлов
+ * @plugindesc 1.1.2 Кроссплатформенный менеджер файлов
  * @author Phileas
  * 
  * @param updateStamp
@@ -559,9 +560,12 @@ if (DataManager.phileasCatalogWrite === undefined) {
     };
 }
 
+Phileas_FileManager.handlesGlobalDataSave = true;
 const Phileas_FileManager_saveGame = DataManager.saveGame;
 DataManager.saveGame = function(savefileId) {
+    const system = $gameSystem;
     return Phileas_FileManager.queueSaveOperation(async () => {
+        await globalThis.GlobalDataManager?.saveBeforeSlot?.(system);
         let preview;
         const result = await this.phileasWriteNumberedSlot(savefileId, async () => {
             try {

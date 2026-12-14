@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2025.February.04 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Queue picture common events in order and load saves made without the plugin
 
 /*:
  * @target MV
- * @plugindesc v1.0.0 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.0.1 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas
  *
  * @help
@@ -78,7 +79,7 @@
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.0 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.0.1 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas
  * 
  * @help
@@ -308,8 +309,9 @@ Phileas_PointerPictureTrigger.tryAct = function(act, pictureId, sprite) {
             pictureId);
     }
     
-    if (act.commonEventId != undefined) {
-        $gameTemp.reserveCommonEvent(act.commonEventId);
+    if (act.commonEventId > 0 && $dataCommonEvents[act.commonEventId]) {
+        const queue = $gameTemp._phileasPictureCommonEvents || ($gameTemp._phileasPictureCommonEvents = []);
+        queue.push(act.commonEventId);
     }
 
     if (act.runScript != undefined) {
@@ -399,7 +401,16 @@ DataManager.extractSaveContents = function(contents) {
     Phileas_PointerPictureTrigger.isPluginEnabled = contents.phileasIsPointerPictureTriggerEnabled == undefined
         ? true
         : contents.phileasIsPointerPictureTriggerEnabled;
-    Phileas_PointerPictureTrigger.globalPictureTrigger = contents.globalPhileasPictureTrigger;
+    Phileas_PointerPictureTrigger.globalPictureTrigger = contents.globalPhileasPictureTrigger || {};
+};
+
+const Origin_setupReservedCommonEvent = Game_Interpreter.prototype.setupReservedCommonEvent;
+Game_Interpreter.prototype.setupReservedCommonEvent = function() {
+    const queue = $gameTemp._phileasPictureCommonEvents;
+    if (queue && queue.length && !$gameTemp.isCommonEventReserved()) {
+        $gameTemp.reserveCommonEvent(queue.shift());
+    }
+    return Origin_setupReservedCommonEvent.call(this);
 };
 
 const Origin_TouchInput_clear = TouchInput.clear;

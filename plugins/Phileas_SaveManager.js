@@ -5,10 +5,11 @@
 // 2025.December.1 Ver1.0.0 First Release
 // 2026.February.14 Ver1.1.0 Added save&load to file
 // 2026.December.13 Ver1.1.1 Validate saved game objects before restoring the game
+// 2026.December.14 Ver1.1.2 Preserve the save slot and running game when a Global Data write fails
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Extends save control
+ * @plugindesc v1.1.2 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -124,7 +125,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Расширяет управление сохранениями
+ * @plugindesc v1.1.2 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -322,7 +323,7 @@
     }
 
     function rememberGlobalData() {
-        return Promise.resolve(globalThis.GlobalDataManager?.saveData()).catch(() => {});
+        return globalThis.GlobalDataManager?.saveData();
     }
 
 
@@ -363,7 +364,9 @@
                 });
             }
             const contents = DataManager.makeSaveContents();
-            await Promise.all([StorageManager.saveObject(file, contents), rememberGlobalData()]);
+            await rememberGlobalData();
+            if (this !== $gameSystem) return;
+            await StorageManager.saveObject(file, contents);
             return 0;
         };
         // File Manager already queues DataManager.saveGame for numbered slots.

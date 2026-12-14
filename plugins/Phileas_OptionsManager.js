@@ -27,10 +27,11 @@
 // 2025.May.15 Ver1.5.8 Added error descriptions
 // 2025.June.10 Ver1.5.9 Fixed config saving
 // 2026.December.14 Ver1.5.10 Validate message speeds and apply global options after a save loads
+// 2026.December.14 Ver1.5.11 Synchronize fullscreen with the browser and restore it after a user gesture if required
 
 /*:
  * @target MZ
- * @plugindesc v1.5.10 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.11 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -117,7 +118,8 @@
  *
  * You can also add the Fullscreen command to the options menu and input any name for it.
  * If you enable the Remember option in the Fullscreen structure, the plugin will remember the state of the fullscreen (even if the option is hidden from the options menu).
- * That is, if the fullscreen was turned on, when restarting the game will start in fullscreen!
+ * The game restores fullscreen at startup. If a browser requires interaction,
+ * the switch happens on the first eligible key press or pointer action.
  *
  * The Window State option allows you to remember the size and state of the window: normal or maximized!
  *
@@ -146,7 +148,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.10 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.11 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options
@@ -242,7 +244,9 @@
  *
  * Вы также можете добавить опцию Полного экрана в меню настроек и ввести для неё любое название.
  * Если вы включите опцию Remember в структуре Полного экрана, плагин запомнит состояние полноэкранного режима (даже если опция скрыта в меню настроек).
- * То есть, если был включен полноэкранный режим, то при перезапуске игра запустится в полноэкранном режиме!
+ * Игра восстанавливает полноэкранный режим при запуске. Если браузер требует
+ * взаимодействия с игроком, режим включится при первом подходящем нажатии клавиши
+ * или действии указателя.
  *
  * Опция Состояния окна позволяет запоминать размеры и состояние окна: нормальный или максимизированный!
  *
@@ -867,7 +871,7 @@
     }
 
     Window_Options.prototype.addFullscreenOption = function(pos) {
-        if (fullscreenOption[0] === true && fullscreenOption[2] == pos) {
+        if (fullscreenOption[0] === true && fullscreenOption[2] == pos && this.findSymbol("fullscreen") < 0) {
             this.addCommand(fullscreenOption[1], "fullscreen");
         }
     };
@@ -946,11 +950,30 @@
         }
     };
 
-    Window_Options.prototype.phileasProcessOk = function(method) {
+    function isFullscreen() {
+        return !!(document.fullscreenElement || Graphics._isFullScreen());
+    }
+
+    Graphics.phileasSetFullscreen ??= function(enabled) {
+        const target = enabled ? document.body : document;
+        const request = enabled ? target.requestFullscreen : target.exitFullscreen;
+        if (request) {
+            return Promise.resolve(request.call(target))
+                .catch(error => console.warn("Could not change fullscreen mode:", error));
+        }
+        return enabled ? this._requestFullScreen() : this._cancelFullScreen();
+    };
+
+    Window_Options.prototype.phileasProcessOk = function(method, fullscreen) {
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol == "fullscreen") {
-            Graphics._switchFullScreen();
+            const current = isFullscreen();
+            const requested = fullscreen ?? !current;
+            if (current !== requested) {
+                Graphics.phileasSetFullscreen(requested);
+                this.playCursorSound();
+            }
         }
         else {
             method.call(this);
@@ -1073,12 +1096,12 @@
 
     const Origin_Window_Options_cursorRight = Window_Options.prototype.cursorRight;
     Window_Options.prototype.cursorRight = function() {
-        this.phileasProcessOk(Origin_Window_Options_cursorRight);
+        this.phileasProcessOk(Origin_Window_Options_cursorRight, true);
     };
     
     const Origin_Window_Options_cursorLeft = Window_Options.prototype.cursorLeft;
     Window_Options.prototype.cursorLeft = function() {
-        this.phileasProcessOk(Origin_Window_Options_cursorLeft);
+        this.phileasProcessOk(Origin_Window_Options_cursorLeft, false);
     };
     
     Window_Options.prototype.statusText = function(index) {
@@ -1088,7 +1111,7 @@
             return speedName ? speedName : messageSpeedValue;
         }
 
-        const value = this.getConfigValue(symbol);
+        const value = symbol === "fullscreen" ? isFullscreen() : this.getConfigValue(symbol);
 
         if (symbol == "alwaysDash" && !alwaysDashOption.defaultStatusText) {
             return value
@@ -1126,23 +1149,21 @@
         return statusTextWidth;
     };
     
-    const Origin_switchFullscreen = Graphics._switchFullScreen;
-    Graphics._switchFullScreen = function() {
-        if (SceneManager._scene instanceof Scene_Options) {
-            for (let i = 0; i < SceneManager._scene._windowLayer.children.length; ++i) {
-                if (SceneManager._scene._windowLayer.children[i] instanceof Window_Options) {
-                    SceneManager._scene._windowLayer.children[i].changeValue("fullscreen", !ConfigManager["fullscreen"]);
-                    break;
-                }
-            }
-        }
-        else {
-            ConfigManager["fullscreen"] = !ConfigManager["fullscreen"];
-        }
+    let lastFullscreenState = isFullscreen();
+    function onFullscreenChange() {
+        const fullscreen = isFullscreen();
+        if (lastFullscreenState === fullscreen) return;
+        lastFullscreenState = fullscreen;
+        ConfigManager["fullscreen"] = fullscreen;
 
-        ConfigManager.save();
-        Origin_switchFullscreen.call(this);
-    };
+        const window = SceneManager._scene?._optionsWindow;
+        const index = window?.findSymbol("fullscreen") ?? -1;
+        if (index >= 0) window.redrawItem(index);
+        if (fullscreenOption[3]) ConfigManager.save();
+    }
+    for (const event of ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange"]) {
+        document.addEventListener(event, onFullscreenChange);
+    }
 
     const Origin_onWindowResize = Graphics._onWindowResize;
     Graphics._onWindowResize = function() {
@@ -1211,6 +1232,29 @@
         Origin_applyData.call(this, config);
     };
     
+    const fullscreenGestureEvents = ["keydown", "pointerdown", "pointerup"];
+
+    function enterFullscreenOnGesture(event) {
+        if (!event.isTrusted || navigator.userActivation?.isActive === false) return;
+        for (const type of fullscreenGestureEvents) {
+            document.removeEventListener(type, enterFullscreenOnGesture, true);
+        }
+        // The engine's F4 handler already requests fullscreen.
+        if (event.code !== "F4" && !isFullscreen()) Graphics.phileasSetFullscreen(true);
+    }
+
+    function restoreFullscreen() {
+        if (isFullscreen()) return;
+        if (!Utils.isNwjs() && navigator.userActivation?.isActive === false) {
+            if (document.fullscreenEnabled === false) return;
+            for (const type of fullscreenGestureEvents) {
+                document.addEventListener(type, enterFullscreenOnGesture, true);
+            }
+        } else {
+            Graphics.phileasSetFullscreen(true);
+        }
+    }
+
     const Origin_SceneBoot_start = Scene_Boot.prototype.start;
     Scene_Boot.prototype.start = function() {
         Origin_SceneBoot_start.call(this);
@@ -1218,9 +1262,7 @@
             ConfigManager["fullscreen"] = fullscreenOption[4];
         }
 
-        if (ConfigManager["fullscreen"] === true) {
-            Graphics._requestFullScreen();
-        }
+        if (ConfigManager["fullscreen"] === true) restoreFullscreen();
     };
     
     const Origin_SceneBoot_resizeScreen = Scene_Boot.prototype.resizeScreen;

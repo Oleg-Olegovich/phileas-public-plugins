@@ -25,10 +25,11 @@
 // 2025.August.04 Ver1.8.0 Added input ID variable
 // 2025.August.10 Ver1.8.1 Added command for erasing all actions from all pictures
 // 2026.December.14 Ver1.8.2 Handle picture and global actions for a captured pointer press
+// 2026.December.14 Ver1.8.3 Ignore missing common events when processing picture actions
 
 /*:
  * @target MZ
- * @plugindesc v1.8.2 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.8.3 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -310,7 +311,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.8.2 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.8.3 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -777,7 +778,7 @@ const Phileas_PointerPictureTrigger = {};
                 pictureId);
         }
 
-        if (act.commonEventId != undefined) {
+        if (act.commonEventId > 0 && $dataCommonEvents[act.commonEventId]) {
             $gameTemp.reserveCommonEvent(act.commonEventId);
         }
 

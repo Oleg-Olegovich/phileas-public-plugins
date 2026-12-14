@@ -6,10 +6,11 @@
 // 2025.November.21 Ver1.1.0 Added regular save and load buttons
 // 2025.November.30 Ver1.1.1 Fixed multiple menu openings
 // 2026.December.13 Ver1.1.2 Protect the running game when quick or numbered loading fails
+// 2026.December.14 Ver1.1.3 Wait for Global Data before replacing a named quick save or loading a game
 
 /*:
  * @target MZ
- * @plugindesc v1.1.2 Quick save&load
+ * @plugindesc v1.1.3 Quick save&load
  * @author Phileas
  * 
  * 
@@ -214,7 +215,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.2 Быстрое сохранение и загрузка
+ * @plugindesc v1.1.3 Быстрое сохранение и загрузка
  * @author Phileas
  * 
  * 
@@ -540,7 +541,7 @@
     }
 
     function rememberGlobalData() {
-        return Promise.resolve(globalThis.GlobalDataManager?.saveData()).catch(() => {});
+        return globalThis.GlobalDataManager?.saveData();
     }
 
 
@@ -577,7 +578,9 @@
                     }
                 } else {
                     const contents = this.makeSaveContents();
-                    await Promise.all([StorageManager.saveObject($saveFileName, contents), rememberGlobalData()]);
+                    await rememberGlobalData();
+                    if (system !== $gameSystem) return false;
+                    await StorageManager.saveObject($saveFileName, contents);
                 }
                 return true;
             };

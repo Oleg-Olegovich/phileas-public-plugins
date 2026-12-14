@@ -1,8 +1,9 @@
 //=============================================================================
-// Ramza Plugins - Pre-Title Splsh Events
+// Ramza Plugins - Pre-Title Splash Events
 // Ramza_PreTitleSplash_MZ.js
-// v1.12-Phileas.1
+// v1.12-Phileas.2
 // 2026.December.14 Ver1.12-Phileas.1 Restore the pre-title splash sequence on the MZ splash scene
+// 2026.December.14 Ver1.12-Phileas.2 Honor disclaimer settings and safely skip loading videos
 //=============================================================================
 
 var Ramza = Ramza || {};
@@ -15,7 +16,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 //=============================================================================
 /*:
  * @target MZ
- * @plugindesc v1.12-Phileas.1 Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen.
+ * @plugindesc v1.12-Phileas.2 Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -117,6 +118,11 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * ============================================================================
  * Changelog:
  * ============================================================================
+ *
+ * Version 1.12-Phileas.2:
+ * - Respect the disclaimer toggle and apply the chosen window background.
+ * - Allow skipping a video while it is loading.
+ * - Install the HIME hook only when HIME is loaded first.
  *
  * Version 1.12-Phileas:
  * - Audio.
@@ -352,7 +358,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 */
 /*:ru
  * @target MZ
- * @plugindesc v1.12-Phileas.1 Дисклеймер, картинки и видео перед титульным экраном.
+ * @plugindesc v1.12-Phileas.2 Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -457,6 +463,11 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * ============================================================================
  * Журнал изменений:
  * ============================================================================
+ *
+ * Version 1.12-Phileas.2:
+ * - Учтена настройка показа дисклеймера и исправлен фон вариантов выбора.
+ * - Видео можно пропустить во время загрузки.
+ * - Поддержка HIME включается, если HIME загружен раньше.
  *
  * Version 1.12-Phileas:
  * - Аудио.
@@ -764,7 +775,8 @@ Ramza.PTS.params.disclaimer.acceptChoiceText = disclaimerParams['AcceptChoiceTex
 Ramza.PTS.params.disclaimer.cancelChoiceText = disclaimerParams['CancelChoiceText'];
 Ramza.PTS.params.disclaimer.choicesPosition = disclaimerParams['ChoicesPosition'];
 Ramza.PTS.params.disclaimer.defaultAcceptChoice = disclaimerParams['DefaultAcceptChoice'] == "true";
-Ramza.PTS.params.disclaimer.messageBackground = disclaimerParams['MessageBackground'];
+Ramza.PTS.params.disclaimer.messageBackground = Math.max(0,
+    ['Window', 'Dim', 'Transparent'].indexOf(disclaimerParams['MessageBackground']));
 Ramza.PTS.params.disclaimer.screenBackgroundPicture = disclaimerParams['ScreenBackgroundPicture'];
 
 if (disclaimerParams['Bgm'] != undefined && disclaimerParams['Bgm'] != '') {
@@ -835,15 +847,26 @@ Ramza.PTS.createSplashList = function(){
 	return list
 };
 
-Ramza.PTS._video_on_end = Video._onEnd
-Video._onEnd = function(){
-	if (SceneManager._scene.constructor.name === "Scene_PretitleSplash"){
-		SceneManager._scene._dummyWindow._waiting = false
-		Ramza.PTS._video_on_end.call(this)
-	} else {
-		Ramza.PTS._video_on_end.call(this)
-	}
-}
+Ramza.PTS._video_on_end = Video._onEnd;
+Video._onEnd = function() {
+    const scene = SceneManager._scene;
+    if (scene instanceof Scene_PretitleSplash && scene._dummyWindow) {
+        scene._dummyWindow._waiting = false;
+    }
+    return Ramza.PTS._video_on_end.call(this);
+};
+
+Ramza.PTS.stopSplashVideo = function() {
+    const video = Video._element;
+    video.onloadeddata = null;
+    video.onerror = null;
+    video.onended = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    Video._loading = false;
+    Video._onEnd();
+};
 
 Ramza.PTS._on_left_button = TouchInput._onLeftButtonDown
 TouchInput._onLeftButtonDown = function(event) {
@@ -932,36 +955,22 @@ Window_DummyWindow.prototype.update = function(){
 	var cancelpressed = (this._canRepeat) ? Input.isRepeated("cancel") : Input.isTriggered("cancel");
 	if (okaypressed || cancelpressed || this._mouseButtonPushed){
 		delete this._mouseButtonPushed
-		if (Ramza.PTS.params.skipMode != "Ignore"){
-			switch (Ramza.PTS.params.skipMode){
-				case "Current":
-				if (Video.isPlaying()){
-					Video._element.currentTime = Video._element.duration
-				} else {
-					delete this._fadeIn
-					delete this._waitCounter
-					delete this._customHold
-					this._fadeOut = true
-					this._fastFadeOut = true
-				}
-				break;
-				case "All":
-				if (Video.isPlaying()){
-					Video._element.currentTime = Video._element.duration
-				} else {
-					delete this._fadeIn
-					delete this._waitCounter
-					delete this._customHold
-					this._fadeOut = true
-					this._fastFadeOut = true
-				}
-				this._list = []
-				this._frameCount = Ramza.PTS.params.waitFrames - 12
-				break;
-				default:
-				break;
-			}
-		}
+        const skipMode = Ramza.PTS.params.skipMode;
+        if (skipMode === "Current" || skipMode === "All") {
+            if (Video.isPlaying()) {
+                Ramza.PTS.stopSplashVideo();
+            } else {
+                delete this._fadeIn;
+                delete this._waitCounter;
+                delete this._customHold;
+                this._fadeOut = true;
+                this._fastFadeOut = true;
+            }
+            if (skipMode === "All") {
+                this._list = [];
+                this._frameCount = Ramza.PTS.params.waitFrames - 12;
+            }
+        }
 	}
 	if (this._fadeIn){
 		SceneManager._scene._splashSprite.opacity += (255/Ramza.PTS.params.fadeInFrames)
@@ -989,6 +998,7 @@ Window_DummyWindow.prototype.update = function(){
 		SceneManager._scene._splashSprite.opacity -= ((255/Ramza.PTS.params.fadeOutFrames) * fastFade )
 		if (SceneManager._scene._splashSprite.opacity <= 0) {
 			delete this._fadeOut
+			delete this._fastFadeOut
 			this._waiting = false
 		}
 	}
@@ -1007,7 +1017,7 @@ Window_DummyWindow.prototype.update = function(){
 			this._fadeIn = true
 			this._customHold = (this._list[0].CustomHold) ? Number(this._list[0].CustomHold) : 0
 		} else {
-			if (Ramza.PTS.params.disclaimer.after) {
+			if (Ramza.PTS.params.disclaimer.show && Ramza.PTS.params.disclaimer.after) {
                 SceneManager.push(Scene_Disclaimer);
             } else {
                 SceneManager.push(Scene_Title);
@@ -1053,13 +1063,6 @@ Scene_Disclaimer.prototype.create = function() {
 
 Scene_Disclaimer.prototype.showMessage = function() {
     if (Ramza.PTS.params.disclaimer.showMessage) {
-        let msgBackground = 0;
-        if (Ramza.PTS.params.disclaimer.messageBackground == "Dim") {
-            msgBackground = 1;
-        } else if (Ramza.PTS.params.disclaimer.messageBackground == "Transparent") {
-            msgBackground = 2;
-        }
-        
         let msgPose = 0;
         if (Ramza.PTS.params.disclaimer.messagePosition == "Middle") {
             msgPose = 1;
@@ -1067,7 +1070,7 @@ Scene_Disclaimer.prototype.showMessage = function() {
             msgPose = 2;
         }
         
-        $gameMessage.setBackground(msgBackground);
+        $gameMessage.setBackground(Ramza.PTS.params.disclaimer.messageBackground);
         $gameMessage.setPositionType(msgPose);
         $gameMessage.add(Ramza.PTS.params.disclaimer.messageText);
     }
@@ -1114,10 +1117,12 @@ Scene_Disclaimer.prototype.showBackground = function() {
     this.addChild(this._backgroundPicture);
 };
 
-// Compatible with HIME Hidden Choice Conditions.
-Origin_HIME_restoreChoices = Game_Message.prototype.restoreChoices;
-Game_Message.prototype.restoreChoices = function() {
-    if (SceneManager._scene.constructor.name != "Scene_Disclaimer") {
-        Origin_HIME_restoreChoices.call(this);
-    }
+// Compatible with HIME Hidden Choice Conditions when it is loaded first.
+if (typeof Game_Message.prototype.restoreChoices === "function") {
+    const restoreChoices = Game_Message.prototype.restoreChoices;
+    Game_Message.prototype.restoreChoices = function() {
+        if (!(SceneManager._scene instanceof Scene_Disclaimer)) {
+            return restoreChoices.apply(this, arguments);
+        }
+    };
 }
