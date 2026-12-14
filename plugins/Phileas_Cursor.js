@@ -14,16 +14,16 @@
 // 2024.May.13 Ver1.3.4 Fixed menu/battle cursor switch
 // 2024.May.28 Ver1.3.5 Fixed save loading
 // 2024.September.23 Ver1.3.6 Cursor data getting fix
-// 2024.September.23 Ver1.3.6 Cursor data getting fix
 // 2024.October.11 Ver1.3.7 Added cursor freezing
 // 2024.December.30 Ver1.3.8 Fixed common events preload
 // 2025.January.04 Ver1.3.9 Title screen cursor
 // 2025.January.06 Ver1.3.10 Fixed cursor hiding
 // 2026.December.14 Ver1.3.11 Preload cursors without replacing map data and guard unavailable gamepad states
+// 2026.December.14 Ver1.3.12 Apply cursor changes immediately, handle sparse event IDs, and avoid parallel animation callbacks
 
 /*:
  * @target MZ
- * @plugindesc v1.3.11 Advanced cursor configuration
+ * @plugindesc v1.3.12 Advanced cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -367,7 +367,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.11 Расширенная конфигурация курсора
+ * @plugindesc v1.3.12 Расширенная конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -908,6 +908,7 @@
         "y": -1
     }
     var isFrozen = false;
+    let cursorUpdateQueued = false;
     setCurrentCursor(defaultCursor);
 
     PluginManager.registerCommand("Phileas_Cursor", "setDefaultCursor", setDefaultCursor);
@@ -1074,7 +1075,14 @@
             : `url("${base_url}${file}.png") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`;
     }
 
+    function scheduleCursorUpdate() {
+        if (cursorUpdateQueued) return;
+        cursorUpdateQueued = true;
+        requestAnimationFrame(updatePhileasCursor);
+    }
+
     function updatePhileasCursor() {
+        cursorUpdateQueued = false;
         if (currentHidden) {
             return;
         }
@@ -1094,11 +1102,11 @@
         setPhileasCursorConfiguration(currentCursor);
 
         if (!isFrozen) {
-            requestAnimationFrame(updatePhileasCursor);
+            scheduleCursorUpdate();
         }
     }
 
-    requestAnimationFrame(updatePhileasCursor);
+    scheduleCursorUpdate();
 
     function setCurrentCursor(cursorData) {
         if (currentHidden || currentCursor.equals(cursorData)) {
@@ -1109,20 +1117,28 @@
         currentFrame = currentClickFrame = 0;
     }
 
+    function configureBasicCursor(cursor, params) {
+        cursor.setFromParams(params["cursorData"]);
+        if (!(currentCursor instanceof PhileasEventCursorData)) {
+            changeCursorToBasic();
+            if (currentCursor === cursor) currentFrame = currentClickFrame = 0;
+        }
+    }
+
     function setDefaultCursor(params) {
-        defaultCursor.setFromParams(params["cursorData"]);
+        configureBasicCursor(defaultCursor, params);
     }
 
     function setBattleCursor(params) {
-        battleCursor.setFromParams(params["cursorData"]);
+        configureBasicCursor(battleCursor, params);
     }
 
     function setMenuCursor(params) {
-        menuCursor.setFromParams(params["cursorData"]);
+        configureBasicCursor(menuCursor, params);
     }
 
     function setTitleCursor(params) {
-        titleCursor.setFromParams(params["cursorData"]);
+        configureBasicCursor(titleCursor, params);
     }
 
     function changeCursorToBasic() {
@@ -1143,7 +1159,7 @@
         }
 
         if (isFrozen) {
-            requestAnimationFrame(updatePhileasCursor);
+            scheduleCursorUpdate();
         }
     }
 
@@ -1156,18 +1172,13 @@
     function show() {
         currentHidden = false;
         changeCursorToBasic();
-        updatePhileasCursor();
+        scheduleCursorUpdate();
     }
 
     function refreshEventCursor(eventId, cursorData) {
-        let scene = SceneManager._scene;
-
-        if (!(scene instanceof Scene_Map) || eventId < 1 || eventId > $gameMap.events().length) {
-            return;
-        }
-
+        if (!(SceneManager._scene instanceof Scene_Map)) return;
         const event = $gameMap.event(eventId);
-        event.phileasCursorData = cursorData;
+        if (event) event.phileasCursorData = cursorData;
     }
 
     function updateEventCursorData(mapId, params) {
@@ -1211,7 +1222,7 @@
 
     function unfreezeCursor() {
         isFrozen = false;
-        requestAnimationFrame(updatePhileasCursor);
+        scheduleCursorUpdate();
     }
 
     function switchHide() {

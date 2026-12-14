@@ -16,10 +16,11 @@
 // 2026.April.4 Ver1.4.2 Fixed "skip only seen text" feature
 // 2026.December.14 Ver1.4.3 Initialize the seen-message cache and preserve message identity across events
 //                       Data about seen text is saved more often
+// 2026.December.14 Ver1.4.4 Honor Action Button Settings in either order and reset skip flags on New Game and load
 
 /*:
  * @target MZ
- * @plugindesc v1.4.3 The plugin allows to skip messages by pressing any key
+ * @plugindesc v1.4.4 The plugin allows to skip messages by pressing any key
  * @author Phileas
  * 
  * 
@@ -231,7 +232,7 @@
  *
  * You can also choose the speed of text skipping: slow or fast.
  * 
- * The plugin provides 4 commands:
+ * The plugin provides 8 commands:
  * 1) Set the skip key - assigns a new messages skip key.
  * 2) Set the skip speed - assigns a new messages skip speed.
  * 3) Skip unseen.
@@ -272,7 +273,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.4.3 Плагин позволяет пропускать сообщения нажатием любой клавиши
+ * @plugindesc v1.4.4 Плагин позволяет пропускать сообщения нажатием любой клавиши
  * @author Phileas
  * 
  * 
@@ -486,7 +487,7 @@
  *
  * Вы также можете выбрать скорость пропуска текста: медленную или быструю.
  * 
- * Плагин предоставляет 4 команды:
+ * Плагин предоставляет 8 команд:
  * 1) Установить клавишу пропуска - назначает новую клавишу пропуска сообщений.
  * 2) Установить скорость пропуска - назначает новую скорость пропуска сообщений.
  * 3) Пропускать непрочитанное.
@@ -1116,9 +1117,10 @@
         };
     }
 
+    const Original_updateShowFast = Window_Message.prototype.updateShowFast;
     Window_Message.prototype.updateShowFast = function() {
-        if (this.isTriggered() && $fastForwardEnabled) {
-            this._showFast = true;
+        if ($fastForwardEnabled) {
+            Original_updateShowFast.call(this);
         }
     };
 
@@ -1152,6 +1154,9 @@
     const Original_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function () {
         Original_setupNewGame.call(this);
+        $skipEnabled = true;
+        $fastForwardEnabled = true;
+        $skipToChoices = false;
         $isFastMode = $defaultFastMode;
         $skipUnseenOn = $defaultSkipUnseen;
 
@@ -1178,6 +1183,7 @@
     const Original_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function (contents) {
         Original_extractSaveContents.call(this, contents);
+        $skipToChoices = false;
         $skipEnabled = contents.phileasSkippingMessages_skipEnabled === false
             ? false
             : true;

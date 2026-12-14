@@ -4,10 +4,11 @@
 // [Update History]
 // 2023.Semptemver.22 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Remove the unrelated event-label reset
+// 2026.December.14 Ver1.0.2 Preserve event-to-event collisions at all priorities in Default mode
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Advanced event passability settings
+ * @plugindesc v1.0.2 Advanced event passability settings
  * @author Phileas
  * 
  * @command setEventPassabilityLocal
@@ -90,7 +91,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Расширенная настройка проходимости событий
+ * @plugindesc v1.0.2 Расширенная настройка проходимости событий
  * @author Phileas
  *
  * @command setEventPassabilityLocal
@@ -359,7 +360,7 @@
 
         var events = $gameMap.eventsXyNt(x, y);
         return events.some(function(event) {
-            return !event.isEventsThroughEnabled() && event.isNormalPriority();
+            return !event.isEventsThroughEnabled();
         });
     };
 

@@ -5,10 +5,11 @@
 // 2026.February.14 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Serialize global writes and load global values before applying them
 // 2026.December.14 Ver1.0.2 Await global writes in events and preserve the active game when a write fails
+// 2026.December.14 Ver1.0.3 Capture global and slot data together, roll back failed writes, and isolate cached values
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.3 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -251,7 +252,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.3 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *
@@ -501,32 +502,93 @@ function GlobalDataManager() {
     throw new Error("This is a static class");
 }
 
-GlobalDataManager.saveData = function() {
+GlobalDataManager.saveData = async function() {
     if (!$gameSwitches || !$gameVariables) return this.loadData();
     const content = this.makeGlobalSaveContent();
+    return this.queueWrite(async () => {
+        const result = await StorageManager.saveObject(this._globalSaveFileName, content);
+        this.rememberWrittenContent(content);
+        return result;
+    });
+};
 
-    const pending = this._saveQueue.catch(() => {})
-        .then(() => StorageManager.saveObject(this._globalSaveFileName, content))
-        .then(result => {
-            this._cachedContent = content;
-            this._loaded = true;
-            return result;
-        });
+GlobalDataManager.queueWrite = function(operation) {
+    const pending = this._saveQueue.catch(() => {}).then(operation);
     this._saveQueue = pending;
     pending.catch(error => console.warn("Phileas Global Data could not save:", error));
-
     return pending;
 };
 
+GlobalDataManager.rememberWrittenContent = function(content) {
+    this._cachedContent = content;
+    this._loaded = true;
+};
+
+GlobalDataManager.checkActiveSystem = function(system) {
+    if (system !== $gameSystem) {
+        throw new Error("The active game changed before the slot could be saved.");
+    }
+};
+
+// File Manager versions that still write the slot themselves use this hook.
 GlobalDataManager.saveBeforeSlot = async function(system) {
-    const checkActiveGame = () => {
-        if (system !== $gameSystem) {
-            throw new Error("The active game changed before the slot could be saved.");
-        }
-    };
-    checkActiveGame();
+    this.checkActiveSystem(system);
     await this.saveData();
-    checkActiveGame();
+    this.checkActiveSystem(system);
+};
+
+GlobalDataManager.saveSlot = async function(saveName, savefileId) {
+    const system = $gameSystem;
+    const numbered = savefileId !== undefined;
+    // The stock save contents reference live game objects. Capture both
+    // save files and the catalog entry before running any asynchronous work.
+    const contents = JsonEx.makeDeepCopy(DataManager.makeSaveContents());
+    const globalContent = this.makeGlobalSaveContent();
+    const info = numbered ? DataManager.makeSavefileInfo() : null;
+
+    return this.queueWrite(async () => {
+        const catalog = DataManager._globalInfo;
+        if (numbered && !Array.isArray(catalog)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+        const files = [[this._globalSaveFileName, globalContent], [saveName, contents]];
+        if (numbered) {
+            const updatedCatalog = catalog.slice();
+            updatedCatalog[savefileId] = info;
+            files.push(["global", updatedCatalog]);
+        }
+
+        const backups = await Promise.all(files.map(([name]) => {
+            if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return null;
+            return StorageManager.loadZip(name);
+        }));
+        this.checkActiveSystem(system);
+
+        let writing = 0;
+        try {
+            for (const [name, content] of files) {
+                writing++;
+                await StorageManager.saveObject(name, content);
+                this.checkActiveSystem(system);
+            }
+        } catch (error) {
+            while (writing > 0) {
+                const index = --writing;
+                const [name] = files[index];
+                try {
+                    if (backups[index] == null) await StorageManager.remove(name);
+                    else await StorageManager.saveZip(name, backups[index]);
+                } catch (restoreError) {
+                    console.error("Could not restore " + name + " after a failed save:", restoreError);
+                }
+            }
+            throw error;
+        }
+
+        if (numbered) catalog[savefileId] = info;
+        this.rememberWrittenContent(globalContent);
+        return 0;
+    });
 };
 
 GlobalDataManager.loadData = function() {
@@ -609,16 +671,16 @@ GlobalDataManager.clearAllData = function() {
 };
 
 GlobalDataManager.makeGlobalSaveContent = function() {
-    return {
-        switches: $gameSwitches._data.slice(),
-        variables: $gameVariables._data.slice(),
-        data: { ...this._data }
-    };
+    return JsonEx.makeDeepCopy({
+        switches: $gameSwitches._data,
+        variables: $gameVariables._data,
+        data: this._data
+    });
 };
 
 GlobalDataManager.extractGlobalSaveContent = function() {
-    const content = this._cachedContent;
-    this._data = { ...content.data };
+    const content = JsonEx.makeDeepCopy(this._cachedContent);
+    this._data = content.data ?? {};
 
     if (!$gameSwitches || !$gameVariables) {
         return;
@@ -774,11 +836,11 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     };
 
     const Original_DataManager_saveGame = DataManager.saveGame;
-    DataManager.saveGame = async function(savefileId) {
-        if (!globalThis.Phileas_FileManager?.handlesGlobalDataSave) {
-            await GlobalDataManager.saveBeforeSlot($gameSystem);
+    DataManager.saveGame = function(savefileId, beforeSave) {
+        if (globalThis.Phileas_FileManager?.handlesGlobalDataSave) {
+            return Original_DataManager_saveGame.call(this, savefileId, beforeSave);
         }
-        return Original_DataManager_saveGame.call(this, savefileId);
+        return GlobalDataManager.saveSlot(this.makeSavename(savefileId), savefileId);
     };
 
     const Original_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;

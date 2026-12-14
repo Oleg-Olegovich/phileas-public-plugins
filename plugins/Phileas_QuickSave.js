@@ -7,10 +7,11 @@
 // 2025.November.30 Ver1.1.1 Fixed multiple menu openings
 // 2026.December.13 Ver1.1.2 Protect the running game when quick or numbered loading fails
 // 2026.December.14 Ver1.1.3 Wait for Global Data before replacing a named quick save or loading a game
+// 2026.December.14 Ver1.1.4 Capture numbered and named quick saves at the same time as Global Data
 
 /*:
  * @target MZ
- * @plugindesc v1.1.3 Quick save&load
+ * @plugindesc v1.1.4 Quick save&load
  * @author Phileas
  * 
  * 
@@ -215,7 +216,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.3 Быстрое сохранение и загрузка
+ * @plugindesc v1.1.4 Быстрое сохранение и загрузка
  * @author Phileas
  * 
  * 
@@ -483,7 +484,7 @@
         let queue = Promise.resolve();
         DataManager.phileasQueueSaveOperation = function(operation) {
             const files = globalThis.Phileas_FileManager;
-            if (files) return files.queueSaveOperation(operation);
+            if (files?.queueSaveOperation) return files.queueSaveOperation(operation);
             const pending = queue.then(operation);
             queue = pending.catch(() => {});
             return pending;
@@ -563,11 +564,12 @@
             assertSaveName($saveFileName);
             const slot = this.tryGetSavefileId($saveFileName);
             const system = $gameSystem;
+            const globals = globalThis.GlobalDataManager;
             const save = async () => {
                 if (system !== $gameSystem) return false;
                 system.onBeforeSave();
                 if (slot !== null) {
-                    if (globalThis.Phileas_FileManager) {
+                    if (globals?.saveSlot) {
                         await this.saveGame(slot);
                     } else {
                         await this.phileasWriteNumberedSlot(slot, async () => {
@@ -576,18 +578,28 @@
                             await this.phileasCatalogWrite;
                         });
                     }
+                } else if (globals?.saveSlot) {
+                    await globals.saveSlot($saveFileName);
                 } else {
                     const contents = this.makeSaveContents();
-                    await rememberGlobalData();
+                    const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
+                    if (globals) await rememberGlobalData();
                     if (system !== $gameSystem) return false;
-                    await StorageManager.saveObject($saveFileName, contents);
+                    await StorageManager.saveObject($saveFileName, snapshot);
                 }
                 return true;
             };
-            const saved = slot !== null && globalThis.Phileas_FileManager
-                ? await save()
-                : await this.phileasQueueSaveOperation(save);
-            if (!saved) return;
+            const files = globalThis.Phileas_FileManager;
+            if (slot !== null && files?.queueSaveOperation) {
+                if (files.supportsSavePreparation && (!globals || globals.saveSlot)) {
+                    await this.saveGame(slot, () => system.onBeforeSave());
+                } else {
+                    system.onBeforeSave();
+                    await this.saveGame(slot);
+                }
+            } else if (!await this.phileasQueueSaveOperation(save)) {
+                return;
+            }
             SoundManager.playSave();
             return 0;
         })().catch(error => {
@@ -680,7 +692,7 @@
         }
     };
 
-    if (!globalThis.Phileas_FileManager) {
+    if (!globalThis.Phileas_FileManager?.queueSaveOperation) {
         DataManager.loadGame = function(savefileId) {
             return this.phileasQueueSaveOperation(async () => {
                 const contents = await StorageManager.loadObject(this.makeSavename(savefileId));

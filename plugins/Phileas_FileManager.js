@@ -9,10 +9,11 @@
 // 2025.June.09 Ver1.1.0 Switched web storage from localStorage to IndexedDB (Web)
 // 2026.December.13 Ver1.1.1 Validate imported and numbered saves before replacing game data
 // 2026.December.14 Ver1.1.2 Keep Global Data writes inside the numbered save queue
+// 2026.December.14 Ver1.1.3 Capture numbered saves and their previews consistently with Global Data
 
 /*:
  * @target MZ
- * @plugindesc 1.1.2 Cross-platform file manager
+ * @plugindesc 1.1.3 Cross-platform file manager
  * @author Phileas
  * 
  * @param updateStamp
@@ -86,7 +87,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc 1.1.2 Кроссплатформенный менеджер файлов
+ * @plugindesc 1.1.3 Кроссплатформенный менеджер файлов
  * @author Phileas
  * 
  * @param updateStamp
@@ -561,23 +562,29 @@ if (DataManager.phileasCatalogWrite === undefined) {
 }
 
 Phileas_FileManager.handlesGlobalDataSave = true;
+Phileas_FileManager.supportsSavePreparation = true;
 const Phileas_FileManager_saveGame = DataManager.saveGame;
-DataManager.saveGame = function(savefileId) {
+DataManager.saveGame = function(savefileId, beforeSave) {
     const system = $gameSystem;
     return Phileas_FileManager.queueSaveOperation(async () => {
-        await globalThis.GlobalDataManager?.saveBeforeSlot?.(system);
+        if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+        beforeSave?.();
         let preview;
-        const result = await this.phileasWriteNumberedSlot(savefileId, async () => {
-            try {
-                preview = this.phileasPrepareSavePreview?.(savefileId, this.savefileInfo(savefileId));
-            } catch (error) {
-                console.warn("Could not capture the save preview:", error);
-            }
-            DataManager.phileasCatalogWrite = null;
-            const saved = await Phileas_FileManager_saveGame.call(this, savefileId);
-            await DataManager.phileasCatalogWrite;
-            return saved;
-        });
+        try {
+            preview = this.phileasPrepareSavePreview?.(savefileId, this.savefileInfo(savefileId));
+        } catch (error) {
+            console.warn("Could not capture the save preview:", error);
+        }
+        const globals = globalThis.GlobalDataManager;
+        if (!globals?.saveSlot && globals?.saveBeforeSlot) await globals.saveBeforeSlot(system);
+        const result = globals?.saveSlot
+            ? await globals.saveSlot(this.makeSavename(savefileId), savefileId)
+            : await this.phileasWriteNumberedSlot(savefileId, async () => {
+                DataManager.phileasCatalogWrite = null;
+                const saved = await Phileas_FileManager_saveGame.call(this, savefileId);
+                await DataManager.phileasCatalogWrite;
+                return saved;
+            });
         if (preview) {
             const info = this.savefileInfo(savefileId);
             Promise.resolve().then(() => preview(info))

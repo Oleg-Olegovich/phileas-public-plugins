@@ -9,16 +9,19 @@
 //                           Fixed opening the menu via Escape
 // 2025.November.30 Ver1.0.4 Fixed state restoring
 // 2026.December.13 Ver1.0.5 Restore dialogue choices and reserve Escape for the menu
+// 2026.December.14 Ver1.0.6 Restore dialogue after hidden choices and document menu access during events without messages
 
 /*:
  * @target MZ
- * @plugindesc v1.0.5 Open the menu during event processing (messages and choices)
+ * @plugindesc v1.0.6 Open the menu during event processing (messages and choices)
  * @author Phileas
  *
  * 
  * @help
  * 
- * Open the menu during event processing (messages and choices).
+ * Open the map menu while an event is running, including during a dialogue,
+ * while a choice is waiting for input, and during events without messages.
+ * The game's menu setting still applies.
  * 
  * If you use plugins that modify messages or choices,
  * then place Phileas_OpenMenuPlus under them in the plugins menu.
@@ -51,13 +54,15 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.5 Открывает меню во время обработки событий (сообщения и выборы)
+ * @plugindesc v1.0.6 Открывает меню во время обработки событий (сообщения и выборы)
  * @author Phileas
  *
  * 
  * @help
  * 
- * Открывает меню во время обработки событий (сообщения и выборы).
+ * Открывает меню карты во время события, в том числе при показе диалога,
+ * ожидании выбора и выполнении события без сообщений.
+ * Учитывает настройку доступности меню в игре.
  * 
  * Если вы используете плагины, которые модифицируют сообщения или выборы,
  * то разместите Phileas_OpenMenuPlus под ними в меню плагинов.
@@ -246,7 +251,9 @@
             $gameMessage = savedMessage;
             restoredChoiceMessages.delete(this);
         }
-        $gameTemp.saveChoicesInterpreter(this);
+        if ($gameMessage.isChoice()) {
+            $gameTemp.saveChoicesInterpreter(this);
+        }
     };
 
     const Origin_Game_Interpreter_update = Game_Interpreter.prototype.update;
@@ -365,7 +372,7 @@
     DataManager.makeSaveContents = function() {
         const contents = Origin_DataManager_makeSaveContents.call(this);
 
-        const choicesInterpreter = $gameTemp.getChoicesInterpreter();
+        const choicesInterpreter = $gameMessage.isChoice() && $gameTemp.getChoicesInterpreter();
 
         if (!choicesInterpreter) {
             contents.message = $gameMessage;
@@ -401,6 +408,11 @@
         contents.interpreters.forEach(function(item) {
             const state = item.state;
             if (!state) return;
+            if (state.message instanceof Game_Message && !state.message.isChoice()) {
+                // Older saves could store an ordinary dialogue in a choice entry.
+                $gameMessage = state.message;
+                return;
+            }
             const key = item.stateKey || recoverUnkeyedChoice(state);
             if (key) $savedStates.set(key, state);
         });

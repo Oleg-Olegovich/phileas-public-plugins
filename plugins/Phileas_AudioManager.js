@@ -5,10 +5,11 @@
 // 2025.May.16 Ver1.0.0 First Release
 // 2025.July.30 Ver1.1.0 Added Playlist Features
 // 2026.December.13 Ver1.1.1 Resume the active playlist after battle and continue to the next track
+// 2026.December.14 Ver1.1.2 Stop looping sound effects and release the active playlist when leaving a game
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Extends music and sound control
+ * @plugindesc v1.1.2 Extends music and sound control
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -340,7 +341,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Расширяет управление музыкой и звуками
+ * @plugindesc v1.1.2 Расширяет управление музыкой и звуками
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -1031,6 +1032,20 @@
     Game_System.prototype.initialize = function() {
         Origin_Game_System_initialize.call(this);
         initModifiers(this);
+    };
+
+    const Origin_Scene_Title_playTitleMusic = Scene_Title.prototype.playTitleMusic;
+    Scene_Title.prototype.playTitleMusic = function() {
+        $gameSystem?.stopPlayingLoopingSe();
+        $gameSystem?.stopPlaylist();
+        Origin_Scene_Title_playTitleMusic.call(this);
+    };
+
+    const Origin_DataManager_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        $gameSystem?.stopPlayingLoopingSe();
+        $gameSystem?.stopPlaylist();
+        Origin_DataManager_setupNewGame.call(this);
     };
 
     const Origin_Game_System_onAfterLoad = Game_System.prototype.onAfterLoad;

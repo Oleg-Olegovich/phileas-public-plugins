@@ -14,10 +14,11 @@
 // 2025.May.13 Ver1.1.6 Fixed num lines calculation
 // 2025.July.27 Ver1.1.7 Fixed choices
 // 2026.December.13 Ver1.1.8 Wrap expanded text and use the native portrait margin
+// 2026.December.14 Ver1.1.9 Use engine pagination to keep variable-height lines and the final choice in order
 
 /*:
  * @target MZ
- * @plugindesc v1.1.8 Automatic text wrapping.
+ * @plugindesc v1.1.9 Automatic text wrapping.
  * @author Phileas
  *
  * @command getWrappedText
@@ -239,47 +240,28 @@
         return this.newLineX({ rtl: false });
     };
 
-    Window_Message.prototype.phileasNumLines = function(text) {
-        const rect = this.baseTextRect();
-        const window = new Window_Base(new Rectangle(0, 0, 32, 32));
-        try {
-            window.contents.fontFace = this.contents.fontFace;
-            window.contents.fontSize = this.contents.fontSize;
-            const lineHeight = window.phileasGetTextHeight(text ?? "", 0, 0, rect.width);
-            $gameMessage._numLines = Math.max(1, Math.floor(rect.height / Math.max(1, lineHeight || 1)));
-        } finally {
-            window.destroy();
-        }
-    };
-
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
     
     const Origin_startMessage = Window_Message.prototype.startMessage;
     Window_Message.prototype.startMessage = function() {
         this.resetFontSettings();
-        this.phileasNumLines($gameMessage._texts[0]);
+        const message = $gameMessage;
+        // Open Menu Plus can restore pages queued by an older version.
+        if (message._nextTexts?.length) message._texts.push(...message._nextTexts);
+        delete message._nextTexts;
 
-        const text = $gameMessage.allText();
-
+        const texts = message._texts;
         const maxWidth = Math.max(1, this.innerWidth - this.phileasGetWindowMessageMargin());
-        const wrappedText = this.getWrappedText(text, maxWidth).split("\n");
-
-        $gameMessage._texts = wrappedText.slice(0, $gameMessage._numLines);
-        $gameMessage._nextTexts = ($gameMessage._nextTexts ?? []).concat(wrappedText.slice($gameMessage._numLines));
-
-        Origin_startMessage.call(this);
-    };
-
-    const Origin_Window_Message_startInput = Window_Message.prototype.startInput;
-    Window_Message.prototype.startInput = function() {
-        if ($gameMessage._nextTexts?.length > 0) {
-            return false;
+        message._texts = [this.getWrappedText(message.allText(), maxWidth)];
+        try {
+            // MZ paginates the single text state using each line's height.
+            Origin_startMessage.call(this);
+        } finally {
+            message._texts = texts;
         }
-
-        return Origin_Window_Message_startInput.call(this);
     };
-    
+
     if (typeof Window_BookText != "undefined") {
         const Origin_TaaPreparePrintableObjects = Window_BookText.prototype.preparePrintableObjects;
         Window_BookText.prototype.preparePrintableObjects = function(text) {
@@ -287,24 +269,5 @@
             Origin_TaaPreparePrintableObjects.call(this, wrappedText);
         };
     }
-
-    const Origin_Game_Message_initialize = Game_Message.prototype.initialize;
-    Game_Message.prototype.initialize = function() {
-        this._nextTexts = [];
-        Origin_Game_Message_initialize.call(this);
-    };
-
-    const Origin_Game_Message_clear = Game_Message.prototype.clear;
-    Game_Message.prototype.clear = function() {
-        if (!this._nextTexts?.length) {
-            this._nextTexts = [];
-            Origin_Game_Message_clear.call(this);
-            return;
-        }
-
-        const lines = Math.max(1, this._numLines || 1);
-        this._texts = this._nextTexts.slice(0, lines);
-        this._nextTexts = this._nextTexts.slice(lines);
-    };
 
 }());

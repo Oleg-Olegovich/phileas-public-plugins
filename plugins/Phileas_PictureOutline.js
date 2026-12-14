@@ -10,10 +10,11 @@
 // 2024.December.23 Ver1.2.0 Added picture sprite backing
 // 2024.December.24 Ver1.2.1 Added inner outline
 // 2026.December.13 Ver1.2.2 Restore inner outline strength and validate picture ID lists
+// 2026.December.14 Ver1.2.3 Read RGB colors and replace existing outlines instead of keeping obsolete filters
 
 /*:
  * @target MZ
- * @plugindesc v1.2.2 Clear picture outlines
+ * @plugindesc v1.2.3 Clear picture outlines
  * @author Phileas
  *
  * @command set
@@ -173,7 +174,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.2 Чёткие обводки картинок
+ * @plugindesc v1.2.3 Чёткие обводки картинок
  * @author Phileas
  *
  * @command set
@@ -414,15 +415,15 @@
     }
     
     function readColor(param) {
-        if (param.startsWith("0x")) {
-            return Number(param);
+        const text = String(param ?? "").trim();
+        const rgb = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(text);
+        if (rgb) {
+            const [red, green, blue] = rgb.slice(1).map(channel => Math.min(255, Number(channel)));
+            return (red << 16) | (green << 8) | blue;
         }
-        
-        if (param.startsWith("#")) {
-            return Number("0x" + param.slice(1));
-        }
-        
-        return Number("0x" + param);
+
+        const color = Number("0x" + text.replace(/^(?:0x|#)/i, ""));
+        return Number.isFinite(color) ? color : 0xffffff;
     }
     
     function createFilter(params) {
@@ -452,7 +453,8 @@
         filter.phileasPictureOutline = true;
         filter.phileasPictureNumbers = pictureNumbers;
         filter.needBacking = params["backing"] == "true";
-    
+
+        erasePicturesFromFilters(pictureNumbers);
         phileasOutlineFilters.push(filter);
     }
     

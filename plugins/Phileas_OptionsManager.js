@@ -28,10 +28,11 @@
 // 2025.June.10 Ver1.5.9 Fixed config saving
 // 2026.December.14 Ver1.5.10 Validate message speeds and apply global options after a save loads
 // 2026.December.14 Ver1.5.11 Synchronize fullscreen with the browser and restore it after a user gesture if required
+// 2026.December.14 Ver1.5.12 Apply the configured text speed with Skipping Messages in either plugin order
 
 /*:
  * @target MZ
- * @plugindesc v1.5.11 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.12 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -148,7 +149,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.11 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.12 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options
@@ -1304,17 +1305,18 @@
         applyCustomOptions(true);
     };
 
-    const Origin_updateShowFast = Window_Message.prototype.updateShowFast;
-    Window_Message.prototype.updateShowFast = function() {
-        if (messageSpeedOption[4] == messageSpeedValue) {
+    const Origin_shouldBreakHere = Window_Message.prototype.shouldBreakHere;
+    Window_Message.prototype.shouldBreakHere = function(textState) {
+        const delay = messageSpeedOption[4] - messageSpeedValue;
+        if (delay === 0) {
             this._showFast = true;
         }
-    
-        Origin_updateShowFast.call(this);
 
-        if (!this._anim && !this._showFast && messageSpeedValue < messageSpeedOption[4]) {
-            this.startWait(messageSpeedOption[4] - messageSpeedValue - 1);
+        const shouldBreak = Origin_shouldBreakHere.call(this, textState);
+        if (shouldBreak && delay > 1 && !this._anim && !this._showFast && !this._lineShowFast && !this.isWaiting()) {
+            this.startWait(delay - 1);
         }
+        return shouldBreak;
     };
-    
+
 }());

@@ -4,10 +4,11 @@
 // [Update History]
 // 2025.November.08 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Correct branch mapping and keep choices across message pages
+// 2026.December.14 Ver1.0.2 Skip all choice branches when the entire list is hidden
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Advanced choices window management
+ * @plugindesc v1.0.2 Advanced choices window management
  * @author Phileas
  * 
  * @param combineChoices
@@ -98,7 +99,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Расширенное управление окном выборов
+ * @plugindesc v1.0.2 Расширенное управление окном выборов
  * @author Phileas
  * 
  * @param combineChoices
@@ -327,11 +328,17 @@
 
     const Origin_Game_Interpreter_setupChoices = Game_Interpreter.prototype.setupChoices;
     Game_Interpreter.prototype.setupChoices = function(params) {
-        if (!$combineChoices || this._list?.[this._index]?.code !== 102) {
-            Origin_Game_Interpreter_setupChoices.call(this, params);
-            return;
+        if ($combineChoices && this._list?.[this._index]?.code === 102) {
+            params = combineChoices.call(this, params);
         }
+        Origin_Game_Interpreter_setupChoices.call(this, params);
+        if (!$gameMessage.isChoice()) {
+            // An index past the list skips every branch, including When Cancel.
+            this._branch[this._indent] = params[0].length;
+        }
+    };
 
+    function combineChoices(params) {
         const starts = [this._index];
         let end = this._index;
         for (let i = this._index + 1; i < this._list.length; i++) {
@@ -346,8 +353,7 @@
             }
         }
         if (starts.length === 1 || end < starts.at(-1)) {
-            Origin_Game_Interpreter_setupChoices.call(this, params);
-            return;
+            return params;
         }
 
         // Keep command offsets and event-list metadata used by other plugins.
@@ -389,8 +395,8 @@
         }
         list[this._index] = { ...list[this._index], parameters: merged };
         this._list = list;
-        Origin_Game_Interpreter_setupChoices.call(this, merged);
-    };
+        return merged;
+    }
 
     const Origin_Game_Interpreter_command403 = Game_Interpreter.prototype.command403;
     Game_Interpreter.prototype.command403 = function(params) {

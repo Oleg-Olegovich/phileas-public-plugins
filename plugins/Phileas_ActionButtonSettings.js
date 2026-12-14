@@ -4,10 +4,11 @@
 // [Update History]
 // 2024.August.17 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Restore the default fast-forward mode for new games and old saves
+// 2026.December.14 Ver1.0.2 Document compatibility with Options Manager and Skipping Messages in either plugin order
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Customization of action (OK) button features
+ * @plugindesc v1.0.2 Customization of action (OK) button features
  * @author Phileas
  *
  * @command disableFastForward
@@ -30,10 +31,9 @@
  * 
  * Use the plugin commands!
  * 
- * The plugin is compatible with Phileas' Skipping Messages:
+ * The plugin is compatible with Phileas' Skipping Messages 1.4.4 or later:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SkippingMessages.js
- * If you are using the Phileas' Options Manager plugin,
- * then place Phileas' Action Button Settings above in the plugins menu:
+ * Options Manager 1.5.12 or later is compatible in either plugin order:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_OptionsManager.js
  * 
  * You can always write to the author if you need other features or even plugins.
@@ -56,7 +56,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Кастомизация функций кнопки действия (OK)
+ * @plugindesc v1.0.2 Кастомизация функций кнопки действия (OK)
  * @author Phileas
  *
  * @command disableFastForward
@@ -80,10 +80,9 @@
  * 
  * Используйте команды плагина!
  * 
- * Плагин совместим с Phileas' Skipping Messages:
+ * Плагин совместим с Phileas' Skipping Messages версии 1.4.4 и новее:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SkippingMessages.js
- * Если вы используете плагин Phileas' Options Manager, 
- * то в меню плагинов расположите Phileas' Action Button Settings выше:
+ * Options Manager версии 1.5.12 и новее можно подключать в любом порядке:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_OptionsManager.js
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.

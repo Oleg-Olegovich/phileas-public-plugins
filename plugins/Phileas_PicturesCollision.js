@@ -5,11 +5,11 @@
 // 2024.March.10 Ver1.0.0 First Release
 // 2025.June.13 Ver1.1.0 Added a collision check with ignoring transparent pixels
 // 2025.June.14 Ver1.1.1 Optimized pixel-by-pixel collision calculation
-// 2026.December.13 Ver1.1.1 Read pictures replaced in the current event frame
+// 2026.December.14 Ver1.1.2 Check the picture shown or replaced before the sprites update that frame
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Picture collision search
+ * @plugindesc v1.1.2 Picture collision search
  * @author Phileas
  *
  * @command isColliding
@@ -59,7 +59,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Поиск коллизии картинок
+ * @plugindesc v1.1.2 Поиск коллизии картинок
  * @author Phileas
  *
  * @command isColliding
