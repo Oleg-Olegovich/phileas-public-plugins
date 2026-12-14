@@ -14,10 +14,11 @@
 // 2025.January.07 Ver1.3.0 Alternative commands with parameters
 // 2025.January.08 Ver1.3.1 Fixed center picture rendering
 // 2025.April.06 Ver1.4.0 Added font family tag
+// 2026.December.14 Ver1.4.1 Keep event notes intact and restore label settings across saves
 
 /*:
  * @target MZ
- * @plugindesc v1.4.0 Labels above map events
+ * @plugindesc v1.4.1 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -305,7 +306,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.4.0 Надписи над событиями карты
+ * @plugindesc v1.4.1 Надписи над событиями карты
  * @author Phileas
  *
  * @param Draw by default

@@ -19,10 +19,11 @@
 // 2024.December.30 Ver1.3.8 Fixed common events preload
 // 2025.January.04 Ver1.3.9 Title screen cursor
 // 2025.January.06 Ver1.3.10 Fixed cursor hiding
+// 2026.December.14 Ver1.3.11 Preload cursors without replacing map data and guard unavailable gamepad states
 
 /*:
  * @target MZ
- * @plugindesc v1.3.10 Advanced cursor configuration
+ * @plugindesc v1.3.11 Advanced cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -366,7 +367,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.10 Расширенная конфигурация курсора
+ * @plugindesc v1.3.11 Расширенная конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors

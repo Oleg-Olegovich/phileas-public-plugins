@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2025.Sep.06 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Correct the scroll range and redraw visible credits
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Adds a "Credits" command to the title screen
+ * @plugindesc v1.0.1 Adds a "Credits" command to the title screen
  * @author Phileas
  *
  * @param credits
@@ -81,7 +82,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Добавляет на титульный экран кнопку "Благодарности"
+ * @plugindesc v1.0.1 Добавляет на титульный экран кнопку "Благодарности"
  * @author Phileas
  *
  * @param credits

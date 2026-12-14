@@ -4,10 +4,11 @@
 // [Update History]
 // 2024.April.13 Ver1.0.0 First Release
 // 2024.August.21 Ver1.0.1 Fixed typo
+// 2026.December.14 Ver1.0.2 Restore the formation controller flag from a save
 
 /*:
  * @target MV
- * @plugindesc v1.0.1 Managing the swap of actors
+ * @plugindesc v1.0.2 Managing the swap of actors
  * @author Phileas
  *
  * @param enableSwitch
@@ -53,7 +54,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.0.1 Управление перестановкой героев
+ * @plugindesc v1.0.2 Управление перестановкой героев
  * @author Phileas
  *
  * @param enableSwitch

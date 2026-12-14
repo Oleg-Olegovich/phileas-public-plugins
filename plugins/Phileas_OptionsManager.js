@@ -26,10 +26,11 @@
 // 2025.May.15 Ver1.5.7 Fixed parameter parsing
 // 2025.May.15 Ver1.5.8 Added error descriptions
 // 2025.June.10 Ver1.5.9 Fixed config saving
+// 2026.December.14 Ver1.5.10 Validate message speeds and apply global options after a save loads
 
 /*:
  * @target MZ
- * @plugindesc v1.5.9 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.10 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -145,7 +146,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.9 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.10 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options

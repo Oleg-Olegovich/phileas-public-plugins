@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2024.August.17 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Restore the default fast-forward mode for new games and old saves
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Customization of action (OK) button features
+ * @plugindesc v1.0.1 Customization of action (OK) button features
  * @author Phileas
  *
  * @command disableFastForward
@@ -55,7 +56,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Кастомизация функций кнопки действия (OK)
+ * @plugindesc v1.0.1 Кастомизация функций кнопки действия (OK)
  * @author Phileas
  *
  * @command disableFastForward

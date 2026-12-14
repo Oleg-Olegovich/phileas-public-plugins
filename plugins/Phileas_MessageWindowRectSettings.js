@@ -8,10 +8,11 @@
 // 2024.January.28 Ver1.2.0 Added commands for runtime customization
 // 2024.February.25 Ver1.2.1 Updating the message window after the plugin command
 // 2025.February.10 Ver1.3.0 Added dimmer window settings
+// 2026.December.14 Ver1.3.1 Allow negative horizontal offsets and use a separate default value
 
 /*:
  * @target MZ
- * @plugindesc v1.3.0 Customization of the size and position of message and choice lists windows
+ * @plugindesc v1.3.1 Customization of the size and position of message and choice lists windows
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -158,7 +159,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.3.0 Кастомизация размера и положения окон сообщений и списков выбора
+ * @plugindesc v1.3.1 Кастомизация размера и положения окон сообщений и списков выбора
  * @author Phileas
  *
  * @param messageWindowWidth

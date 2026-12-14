@@ -8,10 +8,11 @@
 // 2024.January.21 Ver1.1.1 Added the disable command
 // 2024.January.29 Ver1.1.2 Common events are set via the common events menu
 // 2025.January.01 Ver1.2.0 Removed unused event listeners
+// 2026.December.14 Ver1.2.1 Declare RPG Maker MV as the target engine
 
 /*:
  * @target MV
- * @plugindesc v1.2.0 Assigns common events and switches to keyboard, gamepad, and mouse keys
+ * @plugindesc v1.2.1 Assigns common events and switches to keyboard, gamepad, and mouse keys
  * @author Phileas
  *
  * @param Common events
@@ -153,7 +154,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.2.0 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
+ * @plugindesc v1.2.1 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *
  * @param Common events

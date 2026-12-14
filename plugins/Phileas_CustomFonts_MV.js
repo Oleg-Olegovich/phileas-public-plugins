@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2024.April.21 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Declare RPG Maker MV as the target engine
 
 /*:
  * @target MV
- * @plugindesc v1.0.0 Assigns custom fonts to custom font families
+ * @plugindesc v1.0.1 Assigns custom fonts to custom font families
  * @author Phileas
  *
  * @param fonts
@@ -41,7 +42,7 @@
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.0 Назначает кастомные шрифты кастомным семействам шрифтов
+ * @plugindesc v1.0.1 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *
  * @param fonts

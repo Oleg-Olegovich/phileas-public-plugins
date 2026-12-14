@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2023.Semptemver.22 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Remove the unrelated event-label reset
 
 /*:
  * @target MV
- * @plugindesc v1.0.0 Advanced event passability settings
+ * @plugindesc v1.0.1 Advanced event passability settings
  * @author Phileas
  *
  * 
@@ -31,7 +32,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.0.0 Расширенная настройка проходимости событий
+ * @plugindesc v1.0.1 Расширенная настройка проходимости событий
  * @author Phileas
  *
  * 

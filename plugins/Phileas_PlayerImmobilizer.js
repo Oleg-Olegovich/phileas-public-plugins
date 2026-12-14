@@ -6,10 +6,11 @@
 // 2023.June.25 Ver1.1.0 Added plugin command
 // 2023.June.30 Ver1.1.1 Fixed plugin command bug
 // 2023.August.13 Ver1.2.0 Added save state parameter. The movement state is reset when a new game starts.
+// 2026.December.14 Ver1.2.1 Restore the configured movement state when loading a save
 
 /*:
  * @target MZ
- * @plugindesc v1.2.0 Prohibit the player's movement
+ * @plugindesc v1.2.1 Prohibit the player's movement
  * @author Phileas
  *
  * @param Movement switch
@@ -58,7 +59,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.0 Блокирует движение персонажа игрока
+ * @plugindesc v1.2.1 Блокирует движение персонажа игрока
  * @author Phileas
  *
  * @param Movement switch

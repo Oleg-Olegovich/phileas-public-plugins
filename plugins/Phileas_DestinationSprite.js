@@ -4,10 +4,11 @@
 // [Update History]
 // 2024.April.14 Ver1.0.0 First Release
 // 2025.January.13 Ver1.0.1 Fixed invisible type
+// 2026.December.14 Ver1.0.2 Handle absent animation settings and invalid scale values
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Customize the destination sprite
+ * @plugindesc v1.0.2 Customize the destination sprite
  * @author Phileas
  *
  * @param type
@@ -130,7 +131,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Кастомизация спрайта назначения
+ * @plugindesc v1.0.2 Кастомизация спрайта назначения
  * @author Phileas
  *
  * @param type

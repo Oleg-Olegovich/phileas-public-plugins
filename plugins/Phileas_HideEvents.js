@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2025.December.1 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Hide event sprites and reset visibility on New Game
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Hide&show events
+ * @plugindesc v1.0.1 Hide&show events
  * @author Phileas
  *
  * @command hideAllEventSprites
@@ -41,7 +42,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Скрытие/отображение событий
+ * @plugindesc v1.0.1 Скрытие/отображение событий
  * @author Phileas
  *
  * @command hideAllEventSprites

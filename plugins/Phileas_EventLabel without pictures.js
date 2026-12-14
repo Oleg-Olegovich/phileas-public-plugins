@@ -6,10 +6,11 @@
 // 2023.July.07 Ver1.1.0 Added a player label and hiding invisible event labels
 // 2023.July.07 Ver1.1.1 Fix
 // 2024.April.20 Ver1.1.2 Fixed event command.
+// 2026.December.14 Ver1.1.3 Register commands for this variant and skip missing events
 
 /*:
  * @target MZ
- * @plugindesc Labels above map events
+ * @plugindesc v1.1.3 Labels above map events
  * @author Phileas
  *
  * @param Draw by default

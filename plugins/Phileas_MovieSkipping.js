@@ -6,10 +6,11 @@
 // 2025.January.16 Ver1.0.1 Added command with blacklist
 // 2025.January.19 Ver1.0.2 Fixed command with blacklist
 // 2025.July.18 Ver1.1.0 Added confirmation window
+// 2026.December.14 Ver1.1.1 Correct input handling during movies and their confirmation window
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Movie playback with skip function
+ * @plugindesc v1.1.1 Movie playback with skip function
  * @author Phileas
  *
  * @param confirmationWindow
@@ -201,7 +202,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Воспроизведение видео с опцией пропуска
+ * @plugindesc v1.1.1 Воспроизведение видео с опцией пропуска
  * @author Phileas
  *
  * @param confirmationWindow

@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2026.February.14 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Serialize global writes and load global values before applying them
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.1 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -247,7 +248,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.1 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *

@@ -1,7 +1,8 @@
 //=============================================================================
 // Ramza Plugins - Pre-Title Splsh Events
 // Ramza_PreTitleSplash_MZ.js
-// v1.12-Phileas
+// v1.12-Phileas.1
+// 2026.December.14 Ver1.12-Phileas.1 Restore the pre-title splash sequence on the MZ splash scene
 //=============================================================================
 
 var Ramza = Ramza || {};
@@ -14,7 +15,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 //=============================================================================
 /*:
  * @target MZ
- * @plugindesc v1.12-Phileas Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen. 
+ * @plugindesc v1.12-Phileas.1 Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -351,7 +352,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 */
 /*:ru
  * @target MZ
- * @plugindesc v1.12-Phileas Дисклеймер, картинки и видео перед титульным экраном.
+ * @plugindesc v1.12-Phileas.1 Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode

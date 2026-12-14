@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2025.November.08 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Correct branch mapping and keep choices across message pages
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Advanced choices window management
+ * @plugindesc v1.0.1 Advanced choices window management
  * @author Phileas
  * 
  * @param combineChoices
@@ -97,7 +98,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Расширенное управление окном выборов
+ * @plugindesc v1.0.1 Расширенное управление окном выборов
  * @author Phileas
  * 
  * @param combineChoices

@@ -4,10 +4,11 @@
 // [Update History]
 // 2025.January.04 Ver1.0.0 First Release
 // 2025.March.07 Ver1.0.1 Fixed cursor picture update
+// 2026.December.14 Ver1.0.2 Preload cursors without replacing map data and guard unavailable gamepad states
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Simple cursor configuration
+ * @plugindesc v1.0.2 Simple cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -207,7 +208,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Простая конфигурация курсора
+ * @plugindesc v1.0.2 Простая конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors

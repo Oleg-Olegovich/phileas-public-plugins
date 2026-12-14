@@ -14,11 +14,12 @@
 //                           Added "skip to input" feature
 // 2026.February.2 Ver1.4.1 Fixed message skipping during battle
 // 2026.April.4 Ver1.4.2 Fixed "skip only seen text" feature
+// 2026.December.14 Ver1.4.3 Initialize the seen-message cache and preserve message identity across events
 //                       Data about seen text is saved more often
 
 /*:
  * @target MZ
- * @plugindesc v1.4.2 The plugin allows to skip messages by pressing any key
+ * @plugindesc v1.4.3 The plugin allows to skip messages by pressing any key
  * @author Phileas
  * 
  * 
@@ -271,7 +272,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.4.2 Плагин позволяет пропускать сообщения нажатием любой клавиши
+ * @plugindesc v1.4.3 Плагин позволяет пропускать сообщения нажатием любой клавиши
  * @author Phileas
  * 
  * 

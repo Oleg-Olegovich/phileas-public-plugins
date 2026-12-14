@@ -8,10 +8,11 @@
 // 2025.June.09 Ver1.0.3 Fixed bitmap loading in the web environment
 // 2025.June.09 Ver1.0.4 Added bitmap compression
 // 2025.October.11 Ver1.0.5 Fixed screenshot loading in a project with encrypted images
+// 2026.December.14 Ver1.0.6 Correct paged slot selection and associate screenshots with the saved slot
 
 /*:
  * @target MZ
- * @plugindesc v1.0.5 A novel-style save menu
+ * @plugindesc v1.0.6 A novel-style save menu
  * @author Phileas
  * 
  * @param screenshotSettings
@@ -135,7 +136,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.5 Меню сохранений в стиле новеллы
+ * @plugindesc v1.0.6 Меню сохранений в стиле новеллы
  * @author Phileas
  *
  * @param screenshotSettings
