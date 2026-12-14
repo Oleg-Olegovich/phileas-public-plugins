@@ -10,10 +10,11 @@
 // 2025.January.01 Ver1.2.0 Removed unused event listeners
 // 2025.January.01 Ver1.2.1 Added cache cleanup when starting a new game
 // 2025.August.13 Ver1.2.2 Fixed gamepad handling
+// 2026.December.13 Ver1.2.3 Suspend game shortcuts while the text input scene is active
 
 /*:
  * @target MZ
- * @plugindesc v1.2.2 Assigns common events and switches to keyboard, gamepad, and mouse keys
+ * @plugindesc v1.2.3 Assigns common events and switches to keyboard, gamepad, and mouse keys
  * @author Phileas
  *
  * @param Common events
@@ -163,7 +164,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.2 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
+ * @plugindesc v1.2.3 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *
  * @param Common events
@@ -442,8 +443,13 @@
         }
     }
     
+    function hotKeysSuppressed() {
+        return disableHotKeys || (typeof Scene_PhileasInput !== "undefined" &&
+            SceneManager._scene instanceof Scene_PhileasInput);
+    }
+
     function triggerPhileasKeyboard(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         
@@ -452,7 +458,7 @@
     }
     
     function triggerPhileasGamepad(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         
@@ -461,7 +467,7 @@
     }
     
     function triggerPhileasMouse(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         

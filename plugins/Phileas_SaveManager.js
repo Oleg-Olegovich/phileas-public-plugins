@@ -4,10 +4,11 @@
 // [Update History]
 // 2025.December.1 Ver1.0.0 First Release
 // 2026.February.14 Ver1.1.0 Added save&load to file
+// 2026.December.13 Ver1.1.1 Validate saved game objects before restoring the game
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Extends save control
+ * @plugindesc v1.1.1 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -123,7 +124,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Расширяет управление сохранениями
+ * @plugindesc v1.1.1 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -448,24 +449,59 @@
         return id < this.maxSavefiles() ? id : null;
     };
 
-    DataManager.phileasRestoreSaveContents ??= function(contents) {
-        const required = ["system", "screen", "timer", "switches", "variables", "selfSwitches", "actors", "party", "map", "player"];
-        if (!required.every(key => contents?.[key] && typeof contents[key] === "object" && !Array.isArray(contents[key]))) {
-            throw new Error("The save is missing or incomplete.");
+    DataManager.phileasValidateSaveContents ??= function(contents) {
+        const types = {
+            system: Game_System, screen: Game_Screen, timer: Game_Timer, switches: Game_Switches,
+            variables: Game_Variables, selfSwitches: Game_SelfSwitches, actors: Game_Actors,
+            party: Game_Party, map: Game_Map, player: Game_Player
+        };
+        if (!Object.entries(types).every(([key, type]) => contents?.[key] instanceof type)) {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
         }
+
+        const { actors, party, map, player, screen, switches, variables, selfSwitches } = contents;
+        if (!Array.isArray(actors._data) || !actors._data.every(actor => actor == null || actor instanceof Game_Actor) ||
+            !Array.isArray(party._actors) || !Array.isArray(map._events) ||
+            !map._events.every(event => event == null || event instanceof Game_Event) ||
+            !Array.isArray(map._commonEvents) || !Array.isArray(map._vehicles) ||
+            !(map._interpreter instanceof Game_Interpreter) ||
+            !(player._followers instanceof Game_Followers) || !Array.isArray(player._followers._data) ||
+            !Array.isArray(screen._pictures) || !Array.isArray(switches._data) || !Array.isArray(variables._data) ||
+            !selfSwitches._data || typeof selfSwitches._data !== "object") {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
+        }
+
+        if (Array.isArray($dataMapInfos)) {
+            const currentMapId = map.mapId();
+            const transferMapId = player.isTransferring() ? player.newMapId() : null;
+            if ((currentMapId !== 0 || transferMapId === null) && !$dataMapInfos[currentMapId] ||
+                transferMapId !== null && !$dataMapInfos[transferMapId]) {
+                throw new Error("The save refers to a map that does not exist in this game.");
+            }
+        }
+    };
+
+    DataManager.phileasRestoreSaveContents ??= function(contents) {
+        this.phileasValidateSaveContents(contents);
         const previous = this.makeSaveContents();
-        const temp = $gameTemp;
-        const message = $gameMessage;
-        const troop = $gameTroop;
+        const temporaryObjects = [$gameTemp, $gameMessage, $gameTroop];
         try {
             this.createGameObjects();
             this.extractSaveContents(contents);
             this.correctDataErrors();
         } catch (error) {
-            $gameTemp = temp;
-            $gameMessage = message;
-            $gameTroop = troop;
-            this.extractSaveContents(previous);
+            [$gameTemp, $gameMessage, $gameTroop] = temporaryObjects;
+            // Keep the live objects even if another plugin's extract hook throws.
+            ({
+                system: $gameSystem, screen: $gameScreen, timer: $gameTimer, switches: $gameSwitches,
+                variables: $gameVariables, selfSwitches: $gameSelfSwitches, actors: $gameActors,
+                party: $gameParty, map: $gameMap, player: $gamePlayer
+            } = previous);
+            try {
+                this.extractSaveContents(previous);
+            } catch (restoreError) {
+                console.error("Could not restore all plugin state after a failed load:", restoreError);
+            }
             throw error;
         }
     };

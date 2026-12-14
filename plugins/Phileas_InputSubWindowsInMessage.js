@@ -5,10 +5,11 @@
 // 2025.March.12 Ver1.0.0 First Release
 // 2025.July.28 Ver1.1.0 Added a mode for displaying a limited number of choices
 // 2025.November.08 Ver1.1.1 Refactoring
+// 2026.December.13 Ver1.1.2 Keep the speaker name and touch Cancel button visible
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Choices and number input windows in message window
+ * @plugindesc v1.1.2 Choices and number input windows in message window
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -56,7 +57,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Окна выбора и ввода числа в окне сообщения
+ * @plugindesc v1.1.2 Окна выбора и ввода числа в окне сообщения
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -149,13 +150,20 @@
         return this._textState ? this._textState.y + this._textState.height : 0;
     };
 
+    Window_Message.prototype.phileasMessageHeightLimit = function() {
+        const nameBox = this._nameBoxWindow;
+        const nameHeight = $gameMessage.speakerName() && nameBox ? nameBox.windowHeight() : 0;
+        const reservedHeight = $gameMessage.positionType() === 1 ? 2 * nameHeight : nameHeight;
+        return Math.max(this.fittingHeight(1), Graphics.boxHeight - reservedHeight);
+    };
+
     Window_Message.prototype.phileasWindowHeight = function() {
-        return Math.min(this.fittingHeight($numVisibleRows), Graphics.boxHeight);
+        return Math.min(this.fittingHeight($numVisibleRows), this.phileasMessageHeightLimit());
     };
 
     Window_Message.prototype.phileasInputTop = function(minimumHeight) {
         const offset = this.padding + this.phileasGetTextStateHeight();
-        return Math.min(offset, Math.max(0, Graphics.boxHeight - minimumHeight));
+        return Math.min(offset, Math.max(0, this.phileasMessageHeightLimit() - minimumHeight));
     };
 
     Window_Message.prototype.phileasOpenForChoice = function() {
@@ -166,7 +174,7 @@
         const input = $gameMessage.isChoice() ? this._choiceListWindow : this._numberInputWindow;
         if (input) {
             const height = this.phileasInputTop(input.fittingHeight(1)) + input.windowHeight();
-            this.height = Math.min(Graphics.boxHeight, Math.max(this.height, height));
+            this.height = Math.min(this.phileasMessageHeightLimit(), Math.max(this.height, height));
         }
 
         this.updatePlacement();
@@ -218,8 +226,7 @@
     const Origin_Window_Message_updatePlacement = Window_Message.prototype.updatePlacement;
     Window_Message.prototype.updatePlacement = function() {
         Origin_Window_Message_updatePlacement.call(this);
-
-        this._nameBoxWindow.y = Math.max(0, this.y - this._nameBoxWindow.height);
+        this._nameBoxWindow?.updatePlacement?.();
     };
 
     const Origin_Window_Message_doesContinue = Window_Message.prototype.doesContinue;
@@ -259,6 +266,34 @@
             : this.innerWidth;
     };
 
+    const Origin_Window_ChoiceList_placeCancelButton = Window_ChoiceList.prototype.placeCancelButton;
+    Window_ChoiceList.prototype.placeCancelButton = function() {
+        Origin_Window_ChoiceList_placeCancelButton.call(this);
+        this._phileasCancelInset = 0;
+        const button = this._cancelButton;
+        if (!button || !this.needsCancelButton()) return;
+
+        const spacing = 8;
+        const left = this.x + button.x;
+        const top = this.y + button.y;
+        if (left >= 0 && left + button.width <= Graphics.width &&
+            top >= 0 && top + button.height <= Graphics.height) return;
+
+        const right = Math.min(this.x + this.width, Graphics.width) - button.width - spacing;
+        button.x = Math.max(0, right) - this.x;
+        const below = this.y + this.height + spacing;
+        const message = this._messageWindow;
+        const above = message.y + (message.parent?.y ?? 0) - button.height - spacing;
+        if (below + button.height <= Graphics.height) {
+            button.y = below - this.y;
+        } else if (above >= 0) {
+            button.y = above - this.y;
+        } else {
+            button.y = Math.max(0, Math.min(top, Graphics.height - button.height)) - this.y;
+            this._phileasCancelInset = this.width - button.x;
+        }
+    };
+
     Window_ChoiceList.prototype.contentsWidth = function() {
         return this.windowWidth();
     };
@@ -273,7 +308,8 @@
 
         const newLineX = this._messageWindow.newLineX({ rtl: false });
         rect.x += newLineX;
-        rect.width = this.windowWidth() - rect.x - 2 * $gameSystem.windowPadding();
+        const cancelInset = this._phileasCancelInset || 0;
+        rect.width = Math.max(0, this.windowWidth() - rect.x - 2 * $gameSystem.windowPadding() - cancelInset);
 
         return rect;
     };
@@ -288,8 +324,10 @@
     Window_ChoiceList.prototype.maxLines = function() {
         const total = $gameMessage.choices().length;
         const limit = $choicesDisplayMode === "limited" ? $choicesMaxVisible : total;
-        const top = this._messageWindow?.phileasInputTop(this.fittingHeight(1)) ?? 0;
-        const availableHeight = Graphics.boxHeight - top - this.fittingHeight(0);
+        const message = this._messageWindow;
+        const top = message?.phileasInputTop(this.fittingHeight(1)) ?? 0;
+        const heightLimit = message?.phileasMessageHeightLimit() ?? Graphics.boxHeight;
+        const availableHeight = heightLimit - top - this.fittingHeight(0);
         return Math.min(limit, Math.max(1, Math.floor(availableHeight / this.itemHeight())));
     };
 

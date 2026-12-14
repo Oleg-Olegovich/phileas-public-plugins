@@ -8,10 +8,11 @@
 // 2025.November.10 Ver1.0.3 Fixed compatibility with Phileas_PointerPictureTrigger
 //                           Fixed opening the menu via Escape
 // 2025.November.30 Ver1.0.4 Fixed state restoring
+// 2026.December.13 Ver1.0.5 Restore dialogue choices and reserve Escape for the menu
 
 /*:
  * @target MZ
- * @plugindesc v1.0.4 Open the menu during event processing (messages&choices)
+ * @plugindesc v1.0.5 Open the menu during event processing (messages and choices)
  * @author Phileas
  *
  * 
@@ -24,7 +25,9 @@
  * 
  * Plugin features:
  * - Correct processing of saves during a parallel event.
- * - Restore the position of the choices window after loading.
+ * - Restore the dialogue and highlighted choice after loading.
+ * - Escape opens the menu. X and the gamepad Cancel button still cancel choices
+ *   when permitted by the event.
  * - Menu button is visible during event processing.
  * 
  *-----------------------------------------------------------------------------
@@ -48,7 +51,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.4 Открывает меню во время обработки событий (сообщения&выборы)
+ * @plugindesc v1.0.5 Открывает меню во время обработки событий (сообщения и выборы)
  * @author Phileas
  *
  * 
@@ -61,7 +64,9 @@
  * 
  * Особенности плагина:
  * - Корректная обработка сохранений во время параллельного события.
- * - Восстановление положения окна выбора после загрузки.
+ * - Восстановление сообщения и выделенного варианта после загрузки.
+ * - Escape открывает меню. X и кнопка отмены на геймпаде отменяют выбор,
+ *   если это разрешено в событии.
  * - Кнопка меню видна при обработке события.
  * 
  *-----------------------------------------------------------------------------
@@ -91,23 +96,38 @@
 // MY CODE:
 
     const $savedStates = new Map();
+    const restoredChoiceMessages = new WeakMap();
     const $isImportedDefined = typeof Imported !== "undefined";
+    const escapeMenuAction = "phileasOpenMenu";
     
 
     function extract(interpreter) {
-        if (!interpreter) {
-            return null;
-        }
-
         return {
             index: Math.max(interpreter._index - 1, 0),
-            depth: interpreter._depth
+            depth: interpreter._depth,
+            selectedChoice: $gameTemp.getLastSelectedChoice(),
+            message: $gameMessage
         };
     }
 
     function restore(interpreter, state) {
-        interpreter._index = state.index;
+        const list = interpreter._list;
+        let index = state.index;
+        if (list?.[index]?.code === 102) {
+            if (state.message instanceof Game_Message) {
+                restoredChoiceMessages.set(interpreter, state.message);
+            } else {
+                // Older saves only recorded the choice command index.
+                let previous = index - 1;
+                while (list[previous]?.code === 401) previous--;
+                if (list[previous]?.code === 101 && list[previous].indent === list[index].indent) {
+                    index = previous;
+                }
+            }
+        }
+        interpreter._index = index;
         interpreter._depth = state.depth;
+        $gameTemp.setLastSelectedChoice(state.selectedChoice ?? null);
     }
 
     function restoreByKey(interpreter, stateKey) {
@@ -218,6 +238,14 @@
     const Origin_Game_Interpreter_setupChoices = Game_Interpreter.prototype.setupChoices;
     Game_Interpreter.prototype.setupChoices = function(params) {
         Origin_Game_Interpreter_setupChoices.call(this, params);
+        const savedMessage = restoredChoiceMessages.get(this);
+        if (savedMessage) {
+            // The interpreter supplies a live callback. The saved message
+            // supplies the original text and any filtered choice mapping.
+            savedMessage.setChoiceCallback($gameMessage._choiceCallback);
+            $gameMessage = savedMessage;
+            restoredChoiceMessages.delete(this);
+        }
         $gameTemp.saveChoicesInterpreter(this);
     };
 
@@ -267,8 +295,8 @@
     const Origin_Window_ChoiceList_selectDefault = Window_ChoiceList.prototype.selectDefault
     Window_ChoiceList.prototype.selectDefault = function() {
         const index = $gameTemp.getLastSelectedChoice();
-        if (index !== null && index !== undefined) {
-            this.select($gameTemp.getLastSelectedChoice());
+        if (Number.isInteger(index) && index >= -1 && index < $gameMessage.choices().length) {
+            this.select(index);
             return;
         }
 
@@ -279,10 +307,8 @@
     Window_ChoiceList.prototype.update = function() {
         Origin_Window_ChoiceList_update.call(this);
 
-        if ((Input.isTriggered("escape") || Input.isTriggered("menu") || TouchInput.isCancelled())
-            && $gameMessage.isBusy() && $gameSystem.isMenuEnabled()) {
-
-            $gameTemp.setLastSelectedChoice(this._index);
+        if (this.active && $gameMessage.isChoice()) {
+            $gameTemp.setLastSelectedChoice(this.index());
         }
     };
 
@@ -292,21 +318,47 @@
         return Origin_Window_ChoiceList_windowY.call(this);
     };
 
+    function canOpenDuringMessage(scene) {
+        return scene instanceof Scene_Map && scene.isActive() &&
+            !SceneManager.isSceneChanging() && $gameMessage.isBusy() && scene.isMenuEnabled();
+    }
+
+    const Origin_Input_onKeyDown = Input._onKeyDown;
+    Input._onKeyDown = function(event) {
+        // MZ maps both Escape and X to "escape". Preserve X and the gamepad
+        // Cancel button for choices when physical Escape opens the menu.
+        if (event.keyCode === 27 && canOpenDuringMessage(SceneManager._scene)) {
+            this._currentState[escapeMenuAction] = true;
+            return;
+        }
+        Origin_Input_onKeyDown.call(this, event);
+    };
+
+    const Origin_Input_onKeyUp = Input._onKeyUp;
+    Input._onKeyUp = function(event) {
+        if (event.keyCode === 27) this._currentState[escapeMenuAction] = false;
+        Origin_Input_onKeyUp.call(this, event);
+    };
+
     const Origin_Scene_Map_update = Scene_Map.prototype.update;
     Scene_Map.prototype.update = function() {
         Origin_Scene_Map_update.call(this);
 
-        const isTriggered = Input.isTriggered("escape") || Input.isTriggered("menu") || TouchInput.isCancelled();
-        const isEnabled = this.isActive() && !SceneManager.isSceneChanging() &&
-            $gameMessage.isBusy() && this.isMenuEnabled();
-
-        if (isTriggered && isEnabled) {
+        const isTriggered = Input.isTriggered(escapeMenuAction) ||
+            Input.isTriggered("menu") || TouchInput.isCancelled();
+        if (isTriggered && canOpenDuringMessage(this)) {
             this.callMenu();
         }
     };
 
     Scene_Map.prototype.isMenuEnabled = function() {
         return $gameSystem.isMenuEnabled() && !Video.isPlaying();
+    };
+
+    const Origin_DataManager_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        $savedStates.clear();
+        Origin_DataManager_setupNewGame.call(this);
     };
 
     const Origin_DataManager_makeSaveContents = DataManager.makeSaveContents;
@@ -336,6 +388,7 @@
         Origin_DataManager_extractSaveContents.call(this, contents);
 
         $savedStates.clear();
+        if ($gameTemp.getChoicesInterpreter() && $gameMessage.isChoice()) return;
 
         if (!contents.interpreters) {
             if (contents.message) {

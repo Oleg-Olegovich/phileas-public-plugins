@@ -5,10 +5,11 @@
 // 2023.August.11 Ver1.0.0 First Release
 // 2023.August.12 Ver1.1.0 Added save state parameter
 // 2023.August.13 Ver1.1.1 The inversion state is reset when a new game starts
+// 2026.December.13 Ver1.1.2 Invert the player direction without changing shared input
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Inverts the player's movement control
+ * @plugindesc v1.1.2 Inverts the player's movement control
  * @author Phileas
  *
  * @param saveState
@@ -49,7 +50,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Инверсирует управление движением игрока
+ * @plugindesc v1.1.2 Инверсирует управление движением игрока
  * @author Phileas
  *
  * @param saveState
@@ -107,27 +108,16 @@
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
 
-    const Origin_move = Game_Player.prototype.moveByInput;
-    Game_Player.prototype.moveByInput = function() {
-        if (horizontalInversion) {
-            if (Input._dir4 == 4) {
-                Input._dir4 = 6;
-            }
-            else if (Input._dir4 == 6) {
-                Input._dir4 = 4;
-            }
+    const Origin_getInputDirection = Game_Player.prototype.getInputDirection;
+    Game_Player.prototype.getInputDirection = function() {
+        const direction = Origin_getInputDirection.call(this);
+        if (horizontalInversion && (direction === 4 || direction === 6)) {
+            return 10 - direction;
         }
-        
-        if (verticalInversion) {
-            if (Input._dir4 == 8) {
-                Input._dir4 = 2;
-            }
-            else if (Input._dir4 == 2) {
-                Input._dir4 = 8;
-            }
+        if (verticalInversion && (direction === 2 || direction === 8)) {
+            return 10 - direction;
         }
-
-        Origin_move.call(this);
+        return direction;
     };
     
     const Origin_makeSaveContents = DataManager.makeSaveContents;

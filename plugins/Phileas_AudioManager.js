@@ -4,10 +4,11 @@
 // [Update History]
 // 2025.May.16 Ver1.0.0 First Release
 // 2025.July.30 Ver1.1.0 Added Playlist Features
+// 2026.December.13 Ver1.1.1 Resume the active playlist after battle and continue to the next track
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Extends music and sound control
+ * @plugindesc v1.1.1 Extends music and sound control
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -339,7 +340,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Расширяет управление музыкой и звуками
+ * @plugindesc v1.1.1 Расширяет управление музыкой и звуками
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -977,6 +978,40 @@
         AudioManager.updateCurrentBgm(bgm, position);
         if (!AudioManager._meBuffer) {
             buffer.play(false, position);
+        }
+    };
+
+    const savedPlaylistTracks = new WeakMap();
+    const Origin_AudioManager_saveBgm = AudioManager.saveBgm;
+    AudioManager.saveBgm = function() {
+        const bgm = Origin_AudioManager_saveBgm.call(this);
+        const playlist = $gameSystem?._playlist;
+        if (playlist && playlistBuffer && this._bgmBuffer === playlistBuffer) {
+            savedPlaylistTracks.set(bgm, { playlist, track: playlist.id - 1 });
+        }
+        return bgm;
+    };
+
+    const Origin_AudioManager_replayBgm = AudioManager.replayBgm;
+    AudioManager.replayBgm = function(bgm) {
+        const saved = savedPlaylistTracks.get(bgm);
+        if (!saved || saved.playlist !== $gameSystem?._playlist || saved.playlist.id !== saved.track + 1 ||
+            (this._bgmBuffer === playlistBuffer && this.isCurrentBgm(bgm))) {
+            return Origin_AudioManager_replayBgm.call(this, bgm);
+        }
+
+        saved.playlist.id = saved.track;
+        $gameSystem.launchPlaylistTrack(bgm.pos || 0);
+        this.fadeInBgm(this._replayFadeTime);
+    };
+
+    const Origin_Scene_Map_stopAudioOnBattleStart = Scene_Map.prototype.stopAudioOnBattleStart;
+    Scene_Map.prototype.stopAudioOnBattleStart = function() {
+        Origin_Scene_Map_stopAudioOnBattleStart.call(this);
+        // MZ keeps the buffer when battle BGM has the same name. The battle
+        // needs its own looping buffer while the playlist keeps its place.
+        if (playlistBuffer && AudioManager._bgmBuffer === playlistBuffer) {
+            AudioManager.stopBgm();
         }
     };
 

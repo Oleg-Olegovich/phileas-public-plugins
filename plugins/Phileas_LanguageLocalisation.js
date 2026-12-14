@@ -20,10 +20,11 @@
 // 2025.April.06 Ver1.3.2 Added file filtering
 // 2025.May.06 Ver1.3.3 Fixed config loading
 // 2026.April.05 Ver1.3.4 Fixed processing of nested arrays
+// 2026.December.13 Ver1.3.5 Refresh localized BGM and BGS buffers and update SheetJS
 
 /*:
  * @target MZ
- * @plugindesc v1.3.4 Language localizations of text in the game
+ * @plugindesc v1.3.5 Language localizations of text in the game
  * @author Phileas
  * 
  * @param option
@@ -354,7 +355,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.4 Языковые локализации текста в игре
+ * @plugindesc v1.3.5 Языковые локализации текста в игре
  * @author Phileas
  * 
  * @param option
@@ -1084,6 +1085,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
             const mappingRows = [["Worksheet", "File"], ...fileMap];
             XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(mappingRows), FILE_MAP_SHEET);
         }
+        if (Utils.isNwjs()) XLSX.set_fs?.(require("fs"));
         XLSX.writeFile(workbook, EXPORT_FILE);
         console.log("The export of language data to XLSX is complete!");
     }
@@ -1213,6 +1215,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function importFromXlsx() {
+        if (Utils.isNwjs()) XLSX.set_fs?.(require("fs"));
         const workbook = XLSX.readFile(EXPORT_FILE);
         const mappingSheet = workbook.Sheets[FILE_MAP_SHEET];
         const [mapHeaders, ...mappings] = mappingSheet
@@ -1703,10 +1706,31 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         return Origin_ImageManager_loadBitmap.call(this, folder, filename);
     };
 
+    const audioFolders = new WeakMap();
     const Origin_AudioManager_createBuffer = AudioManager.createBuffer;
     AudioManager.createBuffer = function(folder, name) {
         folder = getLocalizationAudioFolder(folder, name + AudioManager.audioFileExt());
-        return Origin_AudioManager_createBuffer.call(this, folder, name);
+        const buffer = Origin_AudioManager_createBuffer.call(this, folder, name);
+        if (buffer) audioFolders.set(buffer, folder);
+        return buffer;
+    };
+
+    function isCurrentAudioFolder(buffer, folder, name) {
+        const loadedFolder = audioFolders.get(buffer);
+        return loadedFolder === undefined ||
+            loadedFolder === getLocalizationAudioFolder(folder, name + AudioManager.audioFileExt());
+    }
+
+    const Origin_AudioManager_isCurrentBgm = AudioManager.isCurrentBgm;
+    AudioManager.isCurrentBgm = function(bgm) {
+        return Origin_AudioManager_isCurrentBgm.call(this, bgm) &&
+            isCurrentAudioFolder(this._bgmBuffer, "bgm/", bgm.name);
+    };
+
+    const Origin_AudioManager_isCurrentBgs = AudioManager.isCurrentBgs;
+    AudioManager.isCurrentBgs = function(bgs) {
+        return Origin_AudioManager_isCurrentBgs.call(this, bgs) &&
+            isCurrentAudioFolder(this._bgsBuffer, "bgs/", bgs.name);
     };
 
     if (typeof Window_BookText != "undefined") {

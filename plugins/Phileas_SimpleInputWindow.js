@@ -17,10 +17,11 @@
 // 2026.February.17 Ver1.3.4 Fixed bug with fn keys input
 // 2026.March.08 Ver1.3.5 Fixed digit input
 //                        Added "Blur the background" and "Background Opacity" options
+// 2026.December.13 Ver1.3.6 Fix grid navigation, input limits, and keyboard cleanup
 
 /*:
  * @target MZ
- * @plugindesc v1.3.5 Minimalistic input of names and variables
+ * @plugindesc v1.3.6 Input window for names and variable values
  * @author Phileas
  *
  * @command nameInput
@@ -247,10 +248,11 @@
  * You can adjust the input length and more.
  *
  * The plugin provides 2 commands:
- * - Name inputing
- * - Variable inputing
+ * - Enter a name
+ * - Enter a variable value
  * 
- * If keyboard input is disabled, you can input the letter with the Z key and delete it with the X key.
+ * When direct keyboard input is disabled, use the arrow keys to move through
+ * the grid, Z to confirm, and X to delete a character. Escape cancels when allowed.
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
@@ -272,7 +274,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.5 Минималистичный ввод имён и переменных
+ * @plugindesc v1.3.6 Окно ввода имён и значений переменных
  * @author Phileas
  *
  * @command nameInput
@@ -502,7 +504,9 @@
  * - Ввод имени
  * - Ввод в переменную
  * 
- * Если выключен ввод клавиатурой, можно выбирать буквы клавишей Z и удалять клавишей X.
+ * Если прямой ввод с клавиатуры выключен, перемещайтесь по сетке стрелками,
+ * подтверждайте выбор клавишей Z и удаляйте символы клавишей X. Если отмена
+ * разрешена, Escape закрывает окно.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
  * Boosty: https://boosty.to/phileas
@@ -692,6 +696,10 @@ Scene_PhileasInput.prototype.create = function() {
     this.createWindows();
 };
 
+Scene_PhileasInput.prototype.needsCancelButton = function() {
+    return this._allowCancel;
+};
+
 Scene_PhileasInput.prototype.createBackground = function() {
     if (this._backgroundBlur) {
         Scene_MenuBase.prototype.createBackground.call(this);
@@ -818,6 +826,11 @@ Scene_PhileasInput.prototype.start = function() {
     this._windows[0].editWindow.refresh();
 };
 
+Scene_PhileasInput.prototype.terminate = function() {
+    this._windows?.[this._keyMapId]?.inputWindow.phileasExit();
+    Scene_MenuBase.prototype.terminate.call(this);
+};
+
 Scene_PhileasInput.prototype.hideWindows = function(id) {
     this._windows[id].inputWindow.phileasExit();
     this._windows[id].editWindow.hide();
@@ -906,7 +919,6 @@ Window_PhileasInput.prototype.initialize
         this._minLength = minLength;
 
         this._editWindow = null;
-        this._index = 0;
         this._language = language;
         this._isDigits = keyMap == "digits";
         this._table = Window_PhileasInput.table(language, keyMap);
@@ -916,28 +928,35 @@ Window_PhileasInput.prototype.initialize
         rect.height = this.fittingHeight(this._rowsNumber);
 
         Window_Selectable.prototype.initialize.call(this, rect);
+        this.select(0);
     };
 
 Window_PhileasInput.prototype.activate = function() {
     Window_Selectable.prototype.activate.call(this);
+    if (this._keyDownHandlerBind) return;
+
     this._keyDownHandlerBind = this.keyDownHandler.bind(this);
     document.addEventListener("keydown", this._keyDownHandlerBind);
 
-    if (this._keyboardInput) {
-        this.saveX = Input.keyMapper[88];
-        this.saveZ = Input.keyMapper[90];
-        Input.keyMapper[88] = undefined;
-        Input.keyMapper[90] = undefined;
+    const keys = this._keyboardInput ? [32, 88, 90] : [88];
+    this._savedKeyMappings = keys.map(key => [key, Input.keyMapper[key]]);
+    for (const key of keys) {
+        delete Input.keyMapper[key];
     }
+    Input.clear();
 };
 
 Window_PhileasInput.prototype.phileasExit = function() {
-    document.removeEventListener("keydown", this._keyDownHandlerBind);
-    this._keyDownHandlerBind = undefined;
-
-    if (this._keyboardInput) {
-        Input.keyMapper[88] = this.saveX;
-        Input.keyMapper[90] = this.saveZ;
+    if (this._keyDownHandlerBind) {
+        document.removeEventListener("keydown", this._keyDownHandlerBind);
+        this._keyDownHandlerBind = undefined;
+        for (const [key, mapping] of this._savedKeyMappings) {
+            if (mapping !== undefined && Input.keyMapper[key] === undefined) {
+                Input.keyMapper[key] = mapping;
+            }
+        }
+        this._savedKeyMappings = undefined;
+        Input.clear();
     }
 
     this.deactivate();
@@ -975,6 +994,10 @@ Window_PhileasInput.table = function(language, keyMap) {
 
 Window_PhileasInput.prototype.maxItems = function() {
     return this._table.length;
+};
+
+Window_PhileasInput.prototype.maxCols = function() {
+    return this._columnsNumber;
 };
 
 Window_PhileasInput.prototype.maxVisibleItems = function() {
@@ -1026,75 +1049,8 @@ Window_PhileasInput.prototype.updateCursor = function() {
     this.setCursorRect(rect.x, rect.y, rect.width, rect.height);
 };
 
-Window_PhileasInput.prototype.isCursorMovable = function() {
-    return this.active;
-};
-
-Window_PhileasInput.prototype.cursorDown = function(wrap) {
-    if (this._index < this._table.length - this._columnsNumber || wrap) {
-        this._index = (this._index + this._columnsNumber) % this._table.length;
-    }
-};
-
-Window_PhileasInput.prototype.cursorUp = function(wrap) {
-    if (this._index >= this._columnsNumber || wrap) {
-        this._index
-            = (this._index + this._table.length - this._columnsNumber)
-            % this._table.length;
-    }
-};
-
-Window_PhileasInput.prototype.cursorRight = function(wrap) {
-    if (this._index % this._columnsNumber < this._rowsNumber) {
-        this._index++;
-    } else if (wrap) {
-        this._index -= this._columnsNumber - 1;
-    }
-};
-
-Window_PhileasInput.prototype.cursorLeft = function(wrap) {
-    if (this._index % this._columnsNumber > 0) {
-        this._index--;
-    } else if (wrap) {
-        this._index += this._columnsNumber - 1;
-    }
-};
-
-Window_PhileasInput.prototype.processCursorMove = function() {
-    if (this.isCursorMovable()) {
-        const lastIndex = this.index();
-
-        if (this.index() !== lastIndex) {
-            this.playCursorSound();
-        }
-    }
-
-    this.updateCursor();
-};
-
-Window_PhileasInput.prototype.isOkPressed = function(event) {
-    if (this._keyboardInput) {
-        return event.key == "Enter";
-    }
-
-    return Input.isPressed("ok");
-}
-
-Window_PhileasInput.prototype.isDeletePressed = function(event) {
-    if (this._keyboardInput) {
-        return event.key == "Backspace";
-    }
-
-    return Input.isPressed("cancel");
-}
-
 Window_PhileasInput.prototype.keyDownHandler = function(event) {
-    if (!this.isOpen() || !this.active) {
-        return;
-    }
-
-    if (this.isOkPressed(event)) {
-        this.processOk();
+    if (!this.isOpen() || !this.active || event.isComposing) {
         return;
     }
 
@@ -1108,12 +1064,12 @@ Window_PhileasInput.prototype.keyDownHandler = function(event) {
         return;
     }
 
-    if (this.isDeletePressed(event)) {
+    if (event.key === "Backspace" || (!this._keyboardInput && event.keyCode === 88)) {
         this.processBack();
         return;
     }
 
-    if (!this._keyboardInput) {
+    if (!this._keyboardInput || event.key?.length !== 1) {
         return;
     }
 
@@ -1145,7 +1101,7 @@ Window_PhileasInput.prototype.keyDownHandler = function(event) {
     let letterCode = event.keyCode - 65;
 
     if (this._language == "ru") {
-        const rukey = PHILEAD_EN_RU_MAP[event.code.toLowerCase()] || PHILEAD_EN_RU_MAP[event.key.toLowerCase()] || event.key.toLowerCase();
+        const rukey = PHILEAD_EN_RU_MAP[event.code?.toLowerCase()] || PHILEAD_EN_RU_MAP[event.key.toLowerCase()] || event.key.toLowerCase();
 
         letterCode = rukey.charCodeAt(0) - this._table[0].toLowerCase().charCodeAt(0);
     }
@@ -1170,6 +1126,8 @@ Window_PhileasInput.prototype.processHandling = function() {
     if (this.isOpen() && this.active) {
         if (this.isCancelEnabled() && Input.isRepeated("cancel")) {
             this.processCancel();
+        } else if (Input.isRepeated("ok")) {
+            this.processOk();
         }
     }
 };
@@ -1179,8 +1137,8 @@ Window_PhileasInput.prototype.isCancelEnabled = function() {
 };
 
 Window_PhileasInput.prototype.processJump = function() {
-    if (this._index !== this) {
-        this._index = this._table.length - 1;
+    if (this._index !== this._table.length - 1) {
+        this.select(this._table.length - 1);
         this.playCursorSound();
     }
 };
@@ -1282,7 +1240,7 @@ Window_PhileasEdit.prototype.setup = function(actor, variableId, maxLength, clea
     if (clear === true) {
         this._name = "";
     } else if (actor == undefined) {
-        this._name = String($gameVariables.value(variableId));
+        this._name = String($gameVariables.value(variableId)).slice(0, this._maxLength);
     } else {
         this._name = actor.name().slice(0, this._maxLength);
     }

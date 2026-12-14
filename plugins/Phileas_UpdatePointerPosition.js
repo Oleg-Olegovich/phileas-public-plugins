@@ -7,10 +7,11 @@
 // 2025.January.01 Ver1.1.1
 // 2025.February.27 Ver1.1.2 Fixed disabling
 // 2025.June.10 Ver1.2.0 Fixed compatibility with the web environment
+// 2026.December.13 Ver1.2.1 Reset the tracker to its configured default on New Game
 
 /*:
  * @target MZ
- * @plugindesc v1.2.0
+ * @plugindesc v1.2.1
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -58,7 +59,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc  v1.2.0
+ * @plugindesc  v1.2.1
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -106,7 +107,8 @@
 
 (() => {
     var parameters = PluginManager.parameters("Phileas_UpdatePointerPosition");
-    var isEnabled = parameters["isEnabledDefault"] == "true";
+    const isEnabledDefault = parameters["isEnabledDefault"] === "true";
+    let isEnabled = isEnabledDefault;
     var xVariable = Number(parameters["xVariable"] || 0);
     var yVariable = Number(parameters["yVariable"] || 0);
     var updateSwitch = Number(parameters["updateSwitch"] || 0);
@@ -137,7 +139,7 @@
             return;
         }
         
-        isEnabled = !isEnabled;
+        isEnabled = newValue;
         if (isEnabled) {
             setMouseMove();
             return;
@@ -179,6 +181,12 @@
         updateVariables(x, y);
     }
 
+    const Origin_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        Origin_setupNewGame.call(this);
+        switchPlugin(isEnabledDefault);
+    };
+
     const Origin_makeSaveContents = DataManager.makeSaveContents;
     DataManager.makeSaveContents = function() {
         let contents = Origin_makeSaveContents.call(this);
@@ -189,6 +197,6 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        switchPlugin(contents.phileasUpdatePointerPositionIsEnabled ?? (parameters["isEnabledDefault"] == "true"));
+        switchPlugin(contents.phileasUpdatePointerPositionIsEnabled ?? isEnabledDefault);
     };
 })();

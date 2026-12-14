@@ -5,10 +5,11 @@
 // 2024.May.30 Ver1.0.0 First Release
 // 2024.May.30 Ver1.0.1 Fixed switch parameters
 // 2024.August.07 Ver1.0.2 Diagonal movement compatibility
+// 2026.December.13 Ver1.0.3 Invert only the player movement direction
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Controls the movement of the player and events
+ * @plugindesc v1.0.3 Controls the movement of the player and events
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -92,7 +93,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Контроль движения игрока и событий
+ * @plugindesc v1.0.3 Контроль движения игрока и событий
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -215,57 +216,8 @@
         verticalInversion = params["verticalInversion"] == "true";
     }
 
-    function inverseDir4() {
-        if (horizontalInversion) {
-            if (Input._dir4 == 4) {
-                Input._dir4 = 6;
-            } else if (Input._dir4 == 6) {
-                Input._dir4 = 4;
-            }
-        }
-        
-        if (verticalInversion) {
-            if (Input._dir4 == 8) {
-                Input._dir4 = 2;
-            } else if (Input._dir4 == 2) {
-                Input._dir4 = 8;
-            }
-        }
-    }
-
-    function inverseDir8() {
-        if (horizontalInversion) {
-            if (Input._dir8 == 4) {
-                Input._dir8 = 6;
-            } else if (Input._dir8 == 6) {
-                Input._dir8 = 4;
-            } else if (Input._dir8 == 1) {
-                Input._dir8 = 3;
-            } else if (Input._dir8 == 3) {
-                Input._dir8 = 1;
-            } else if (Input._dir8 == 7) {
-                Input._dir8 = 9;
-            } else if (Input._dir8 == 9) {
-                Input._dir8 = 7;
-            }
-        }
-        
-        if (verticalInversion) {
-            if (Input._dir8 == 8) {
-                Input._dir8 = 2;
-            } else if (Input._dir8 == 2) {
-                Input._dir8 = 8;
-            } else if (Input._dir8 == 7) {
-                Input._dir8 = 1;
-            } else if (Input._dir8 == 1) {
-                Input._dir8 = 7;
-            } else if (Input._dir8 == 9) {
-                Input._dir8 = 3;
-            } else if (Input._dir8 == 3) {
-                Input._dir8 = 9;
-            }
-        }
-    }
+    const horizontalDirections = [0, 3, 2, 1, 6, 5, 4, 9, 8, 7];
+    const verticalDirections = [0, 7, 8, 9, 4, 5, 6, 1, 2, 3];
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
@@ -300,15 +252,20 @@
         verticalInversion = saveState && (contents.phileasVerticalInversion ?? false);
     };
 
+    const Origin_getInputDirection = Game_Player.prototype.getInputDirection;
+    Game_Player.prototype.getInputDirection = function() {
+        let direction = Origin_getInputDirection.call(this);
+        if (horizontalInversion) direction = horizontalDirections[direction] ?? direction;
+        if (verticalInversion) direction = verticalDirections[direction] ?? direction;
+        return direction;
+    };
+
     const Origin_moveByInput = Game_Player.prototype.moveByInput;
     Game_Player.prototype.moveByInput = function() {
         if (stopPlayer || playerMovementSwitch > 0 && $gameSwitches.value(playerMovementSwitch) == true) {
             return;
         }
 
-        inverseDir4();
-        inverseDir8();
-        
         Origin_moveByInput.call(this);
     };
 

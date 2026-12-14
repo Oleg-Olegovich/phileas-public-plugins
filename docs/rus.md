@@ -7,7 +7,7 @@
 | Название | Описание | Код | Форум |
 | --- | --- | --- | --- |
 | **Phileas' Action Button Settings** | Кастомизация функций кнопки действия (OK) | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_ActionButtonSettings.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-action-button-settings.970) |
-| **Phileas' Choices Manager** | Расширенное управление окном выборов | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_ChoicesManager.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-choices-manager.1928) |
+| **Phileas' Choices Manager** | Расширенное управление окном выбора | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_ChoicesManager.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-choices-manager.1928) |
 | **Phileas' Cursor** | Плагин курсора (мыши, указателя) | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_Cursor.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-cursor.377) |
 | **Phileas' Game Hot Keys** | Горячие клавиши: назначение общих событий и переключателей на клавиши клавиатуры, геймпада и мыши | [MV](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_GameHotKeys_MV.js) [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_GameHotKeys.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-game-hot-keys.327) |
 | **Phileas' Input Sub Windows in Message** | Окна выбора и ввода числа в окне сообщения | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_InputSubWindowsInMessage.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-input-sub-windows-in-message.1477) |
@@ -33,7 +33,7 @@
 | **Phileas' Party Formation Controller** | Управление перестановкой героев | [MV](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PartyFormationController_MV.js)<br/> [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PartyFormationController.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-party-formation-controller.727) |
 | **Phileas' Quick Save** | Добавляет кнопки и горячие клавиши быстрого сохранения и загрузки | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_QuickSave.js) | |
 | **Phileas' Save Manager** | Управляет автосохранением и добавляет команды сохранения и загрузки по имени файла | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SaveManager.js) | |
-| **Phileas' Simple Input Window** | Минималистичное окно ввода имён и переменных | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SimpleInputWindow.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-simple-input-window.604) |
+| **Phileas' Simple Input Window** | Минималистичное окно ввода имён и значений переменных | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SimpleInputWindow.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-simple-input-window.604) |
 | **Phileas' Title Credits** | Добавляет на титульный экран кнопку "Благодарности" | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_TitleCredits.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-title-credits.1818) |
 
 #### Сообщения

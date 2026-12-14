@@ -13,10 +13,11 @@
 // 2025.May.12 Ver1.1.5 Fixed text size step tag
 // 2025.May.13 Ver1.1.6 Fixed num lines calculation
 // 2025.July.27 Ver1.1.7 Fixed choices
+// 2026.December.13 Ver1.1.8 Wrap expanded text and use the native portrait margin
 
 /*:
  * @target MZ
- * @plugindesc v1.1.7 Automatic text wrapping.
+ * @plugindesc v1.1.8 Automatic text wrapping.
  * @author Phileas
  *
  * @command getWrappedText
@@ -174,7 +175,11 @@
         }
 
         try {
-            for (const part of splitText(text)) {
+            // Expand text substitutions before finding word boundaries, then
+            // encode the controls for the engine's normal drawTextEx path.
+            const expanded = window.convertEscapeCharacters(text)
+                .replace(/\\/g, "\\\\").replace(/\x1b/g, "\\");
+            for (const part of splitText(expanded)) {
                 if (typeof part === "string") {
                     if (part === "\\n" || /[\r\n]/.test(part)) finishLine();
                     else space += part;
@@ -231,9 +236,7 @@
     }
 
     Window_Message.prototype.phileasGetWindowMessageMargin = function() {
-        const faceExists = $gameMessage.faceName() !== "";
-        const spacing = 20;
-        return faceExists ? ImageManager.faceWidth + spacing : 4;
+        return this.newLineX({ rtl: false });
     };
 
     Window_Message.prototype.phileasNumLines = function(text) {
