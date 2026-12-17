@@ -10,10 +10,11 @@
 // 2026.December.13 Ver1.1.1 Validate imported and numbered saves before replacing game data
 // 2026.December.14 Ver1.1.2 Keep Global Data writes inside the numbered save queue
 // 2026.December.14 Ver1.1.3 Capture numbered saves and their previews consistently with Global Data
+// 2026.December.17 Ver1.1.4 Wait for the thumbnail write before completing a numbered save
 
 /*:
  * @target MZ
- * @plugindesc 1.1.3 Cross-platform file manager
+ * @plugindesc 1.1.4 Cross-platform file manager
  * @author Phileas
  * 
  * @param updateStamp
@@ -87,7 +88,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc 1.1.3 Кроссплатформенный менеджер файлов
+ * @plugindesc 1.1.4 Кроссплатформенный менеджер файлов
  * @author Phileas
  * 
  * @param updateStamp
@@ -586,9 +587,11 @@ DataManager.saveGame = function(savefileId, beforeSave) {
                 return saved;
             });
         if (preview) {
-            const info = this.savefileInfo(savefileId);
-            Promise.resolve().then(() => preview(info))
-                .catch(error => console.warn("Could not store the save preview:", error));
+            try {
+                await preview(this.savefileInfo(savefileId));
+            } catch (error) {
+                console.warn("Could not store the save preview:", error);
+            }
         }
         return result;
     });

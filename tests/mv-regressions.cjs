@@ -43,6 +43,32 @@ tests.push(["MV event priority and passability tags", "Phileas_EventPassability_
     scene.setPhileasEventPassabilityOptions();
     expect(!$gameMap.event(1).isCollidedWithEvents(4, 3), "The passability note did not allow passage");
 })]);
+tests.push(["MV Action Button still starts a player-through NPC", "Phileas_EventPassability_MV", {}, page => page.evaluate(() => {
+    const id = 1;
+    const x = $gamePlayer.x + 1, y = $gamePlayer.y;
+    $dataMap.events[id] = { id, x, y, note: "", pages: [] };
+    const event = $gameMap._events[id] = new Game_Event(1, id);
+    $dataMap.events[id].pages[0] = { list: [{ code: 121, indent: 0, parameters: [1, 1, 0] }, { code: 0 }] };
+    event._pageIndex = 0;
+    event._trigger = 0;
+    event.setThrough(false);
+    event.setPriorityType(1);
+    $gamePlayer.setDirection(6);
+    $gamePlayer.checkEventTriggerThere([0, 1, 2]);
+    expect(event.isStarting(), "The fixture cannot start its action event");
+    event.clearStartingFlag();
+    $dataMap.events[id].note = "<Passability:player>";
+    const scene = SceneManager._scene = new Scene_Map();
+    scene._spriteset = { _characterSprites: [new Sprite_Character(event)] };
+    scene.setPhileasEventPassabilityOptions();
+    expect(!$gamePlayer.isCollidedWithEvents(x, y), "Player passability did not let the player through");
+    $gamePlayer.checkEventTriggerThere([0, 1, 2]);
+    expect(event.isStarting(), "Player passability stopped the Action Button event from starting");
+    event.clearStartingFlag();
+    event._trigger = 1;
+    $gamePlayer.checkEventTriggerTouch(x, y);
+    expect(!event.isStarting(), "Passing through an event fired its blocked touch trigger");
+})]);
 tests.push(["MV picture commands preserve the native common event reservation", "Phileas_PointerPictureTrigger_MV", {}, page => page.evaluate(() => {
     $dataCommonEvents = [null, ...[1, 2, 3].map(id => ({ id, list: [{ code: 0, indent: 0, parameters: [] }] }))];
     const plugin = Phileas_PointerPictureTrigger;

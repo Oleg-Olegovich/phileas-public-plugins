@@ -4,10 +4,11 @@
 // [Update History]
 // 2025.Sep.06 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Correct the scroll range and redraw visible credits
+// 2026.December.17 Ver1.0.2 Use the measured line heights for credits with font-size escape codes
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Adds a "Credits" command to the title screen
+ * @plugindesc v1.0.2 Adds a "Credits" command to the title screen
  * @author Phileas
  *
  * @param credits
@@ -82,7 +83,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Добавляет на титульный экран кнопку "Благодарности"
+ * @plugindesc v1.0.2 Добавляет на титульный экран кнопку "Благодарности"
  * @author Phileas
  *
  * @param credits
@@ -204,12 +205,20 @@
         this._lines = $creditsText.split("\n");
         this._lineHeight = this.lineHeight();
         Window_Scrollable.prototype.initialize.call(this, rect);
+        const padding = this.itemPadding();
+        let bottom = padding;
+        this._rows = this._lines.map(text => {
+            const y = bottom;
+            bottom += Math.max(this._lineHeight, this.textSizeEx(text).height);
+            return { text, y, bottom };
+        });
+        this._textHeight = bottom + padding;
         this.paint();
         this.activate();
     };
 
     Window_PhileasCredits.prototype.overallHeight = function() {
-        return this._lines.length * this._lineHeight + this.itemPadding() * 2;
+        return this._textHeight ?? 0;
     };
 
     Window_PhileasCredits.prototype.scrollBlockHeight = function() {
@@ -238,13 +247,12 @@
     Window_PhileasCredits.prototype.paint = function() {
         this.contents.clear();
         const padX = this.itemPadding();
-        const padY = this.itemPadding();
         const baseY = this.scrollBaseY();
-        const first = Math.max(0, Math.floor((baseY - padY) / this._lineHeight));
-        for (let i = first; i < this._lines.length; i++) {
-            const y = padY + i * this._lineHeight - baseY;
+        for (const row of this._rows) {
+            if (row.bottom <= baseY) continue;
+            const y = row.y - baseY;
             if (y >= this.contents.height) break;
-            this.drawTextEx(this._lines[i], padX, y, this.innerWidth - padX * 2);
+            this.drawTextEx(row.text, padX, y, this.innerWidth - padX * 2);
         }
     };
 

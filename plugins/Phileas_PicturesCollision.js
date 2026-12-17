@@ -6,10 +6,11 @@
 // 2025.June.13 Ver1.1.0 Added a collision check with ignoring transparent pixels
 // 2025.June.14 Ver1.1.1 Optimized pixel-by-pixel collision calculation
 // 2026.December.14 Ver1.1.2 Check the picture shown or replaced before the sprites update that frame
+// 2026.December.17 Ver1.1.3 Reject zero-area pictures in collision checks, including rotated zero-scale pictures
 
 /*:
  * @target MZ
- * @plugindesc v1.1.2 Picture collision search
+ * @plugindesc v1.1.3 Picture collision search
  * @author Phileas
  *
  * @command isColliding
@@ -59,7 +60,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.2 Поиск коллизии картинок
+ * @plugindesc v1.1.3 Поиск коллизии картинок
  * @author Phileas
  *
  * @command isColliding
@@ -204,6 +205,10 @@
         if (!first || !second) return false;
         const a = first.getBounds();
         const b = second.getBounds();
+        for (const sprite of [first, second]) {
+            const { a, b, c, d } = sprite.worldTransform;
+            if (sprite._frame.width <= 0 || sprite._frame.height <= 0 || a * d - b * c === 0) return false;
+        }
         const left = Math.max(a.x, b.x);
         const top = Math.max(a.y, b.y);
         const right = Math.min(a.x + a.width, b.x + b.width);

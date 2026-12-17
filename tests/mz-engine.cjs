@@ -155,6 +155,7 @@ async function startGame(page, origin, names) {
     await page.evaluate(async () => {
         const boot = new Scene_Boot();
         boot.setEncryptionInfo = boot.loadSystemImages = boot.loadPlayerData = boot.loadGameFonts = () => {};
+        await StorageManager.updateForageKeys();
         boot.onDatabaseLoaded();
         DataManager.loadGlobalInfo();
         await until(() => DataManager.isGlobalInfoLoaded());

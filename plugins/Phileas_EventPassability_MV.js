@@ -5,10 +5,11 @@
 // 2023.Semptemver.22 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Remove the unrelated event-label reset
 // 2026.December.14 Ver1.0.2 Preserve event collisions at all priorities and clarify optional credits
+// 2026.December.17 Ver1.0.3 Allow Action Button events to start when the player can pass through them
 
 /*:
  * @target MV
- * @plugindesc v1.0.2 Advanced event passability settings
+ * @plugindesc v1.0.3 Advanced event passability settings
  * @author Phileas
  *
  * 
@@ -35,7 +36,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.0.2 Расширенная настройка проходимости событий
+ * @plugindesc v1.0.3 Расширенная настройка проходимости событий
  * @author Phileas
  *
  * 
@@ -229,7 +230,8 @@
     Game_Player.prototype.startMapEvent = function(x, y, triggers, normal) {
         if (!$gameMap.isEventRunning()) {
             $gameMap.eventsXy(x, y).forEach(function(event) {
-                if (!event.isPlayerThroughEnabled() && event.isTriggerIn(triggers) && event.isNormalPriority() === normal) {
+                if (event.isTriggerIn(triggers) && event.isNormalPriority() === normal &&
+                    (event.isTriggerIn([0]) || !event.isPlayerThroughEnabled())) {
                     event.start();
                 }
             });

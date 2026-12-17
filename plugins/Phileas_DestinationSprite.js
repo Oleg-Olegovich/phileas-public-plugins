@@ -5,10 +5,11 @@
 // 2024.April.14 Ver1.0.0 First Release
 // 2025.January.13 Ver1.0.1 Fixed invisible type
 // 2026.December.14 Ver1.0.2 Handle absent animation settings and invalid scale values
+// 2026.December.17 Ver1.0.3 Fit enlarged destination markers on the bitmap without clipping their outlines or hollow centers
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Customize the destination sprite
+ * @plugindesc v1.0.3 Customize the destination sprite
  * @author Phileas
  *
  * @param type
@@ -131,7 +132,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Кастомизация спрайта назначения
+ * @plugindesc v1.0.3 Кастомизация спрайта назначения
  * @author Phileas
  *
  * @param type
@@ -281,8 +282,8 @@
     }
 
     function drawSquare(bitmap, size) {
-        const side = scale * size;
-        const coord = (size - side) / 2;
+        const side = size;
+        const coord = (bitmap.width - side) / 2;
         bitmap.fillRect(coord, coord, side, side, outlineColor || color);
         if (outlineColor && side > 2) {
             bitmap.fillRect(coord + 1, coord + 1, side - 2, side - 2, color);
@@ -291,31 +292,33 @@
 
     function drawFrame(bitmap, size) {
         drawSquare(bitmap, size);
-        const inside = scale * size - 8;
+        const inside = size - 8;
         if (inside > 0) {
-            const coord = (size - inside) / 2;
+            const coord = (bitmap.width - inside) / 2;
             bitmap.clearRect(coord, coord, inside, inside);
         }
     }
 
     function drawCircle(bitmap, diameter) {
         const radius = diameter / 2;
-        const outer = Math.max(0.5, scale * radius - 1);
-        bitmap.drawCircle(radius, radius, outer, outlineColor || color);
+        const outer = Math.max(0.5, radius - 1);
+        const center = bitmap.width / 2;
+        bitmap.drawCircle(center, center, outer, outlineColor || color);
         if (outlineColor && outer > 1) {
-            bitmap.drawCircle(radius, radius, outer - 1, color);
+            bitmap.drawCircle(center, center, outer - 1, color);
         }
     }
 
     function drawRing(bitmap, diameter) {
         drawCircle(bitmap, diameter);
         const radius = diameter / 2;
-        const inside = scale * radius - 4;
+        const inside = radius - 4;
+        const center = bitmap.width / 2;
         if (inside > 0) {
             const context = bitmap.context;
             context.save();
             context.globalCompositeOperation = "destination-out";
-            bitmap.drawCircle(radius, radius, inside, "#ffffff");
+            bitmap.drawCircle(center, center, inside, "#ffffff");
             context.restore();
         }
     }
@@ -338,8 +341,10 @@
 
     function drawDestSprite(width, height) {
         const size = Math.min(width, height);
-        const bitmap = new Bitmap(size, size);
-        (drawer || drawSquare)(bitmap, size);
+        const diameter = size * scale;
+        const canvasSize = Math.ceil(Math.max(size, diameter));
+        const bitmap = new Bitmap(canvasSize, canvasSize);
+        (drawer || drawSquare)(bitmap, diameter);
         return bitmap;
     }
 

@@ -26,10 +26,11 @@
 // 2025.August.10 Ver1.8.1 Added command for erasing all actions from all pictures
 // 2026.December.14 Ver1.8.2 Handle picture and global actions for a captured pointer press
 // 2026.December.14 Ver1.8.3 Ignore missing common events when processing picture actions
+// 2026.December.17 Ver1.8.4 Match the English minimum for exact variable values in the Russian editor
 
 /*:
  * @target MZ
- * @plugindesc v1.8.3 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.8.4 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -311,7 +312,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.8.3 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.8.4 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -584,9 +585,10 @@
  * @default 0
  * 
  * @param variableExactValue
- * @text Точное значение пременной
+ * @text Точное значение переменной
  * @type number
- * @desc Значение, которое будет присвоено в переменную при совершении действия, если "Дельта перменной" равна 0.
+ * @min -9999999
+ * @desc Значение, которое будет присвоено в переменную при совершении действия, если "Дельта переменной" равна 0.
  * @default 0
  */
 

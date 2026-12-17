@@ -11,10 +11,11 @@
 // 2024.December.24 Ver1.2.1 Added inner outline
 // 2026.December.13 Ver1.2.2 Restore inner outline strength and validate picture ID lists
 // 2026.December.14 Ver1.2.3 Read RGB colors and replace existing outlines instead of keeping obsolete filters
+// 2026.December.17 Ver1.2.4 Keep the standard face crop for custom face sizes with or without an outline
 
 /*:
  * @target MZ
- * @plugindesc v1.2.3 Clear picture outlines
+ * @plugindesc v1.2.4 Clear picture outlines
  * @author Phileas
  *
  * @command set
@@ -174,7 +175,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.3 Чёткие обводки картинок
+ * @plugindesc v1.2.4 Чёткие обводки картинок
  * @author Phileas
  *
  * @command set
@@ -630,9 +631,15 @@
         this.updateOutlines();
     };
     
+    const Origin_drawFace = Window_Base.prototype.drawFace;
     Window_Base.prototype.drawFace = function(faceName, faceIndex, x, y, width, height) {
-        width = width || ImageManager.faceWidth;
-        height = height || ImageManager.faceHeight;
+        if (!phileasFaceFilter) {
+            Origin_drawFace.call(this, faceName, faceIndex, x, y, width, height);
+            return;
+        }
+
+        width = width || ImageManager.standardFaceWidth;
+        height = height || ImageManager.standardFaceHeight;
         const bitmap = ImageManager.loadFace(faceName);
         const pw = ImageManager.faceWidth;
         const ph = ImageManager.faceHeight;
@@ -643,11 +650,6 @@
         const sx = Math.floor((faceIndex % 4) * pw + (pw - sw) / 2);
         const sy = Math.floor(Math.floor(faceIndex / 4) * ph + (ph - sh) / 2);
     
-        if (!phileasFaceFilter) {
-            this.contents.blt(bitmap, sx, sy, sw, sh, dx, dy);
-            return;
-        }
-
         const outlined = new Bitmap(sw, sh);
         try {
             outlined.blt(bitmap, sx, sy, sw, sh, 0, 0);

@@ -6,10 +6,11 @@
 // 2026.December.14 Ver1.0.1 Serialize global writes and load global values before applying them
 // 2026.December.14 Ver1.0.2 Await global writes in events and preserve the active game when a write fails
 // 2026.December.14 Ver1.0.3 Capture global and slot data together, roll back failed writes, and isolate cached values
+// 2026.December.17 Ver1.0.4 Recover the previous globals, slot, and catalog after an interrupted save
 
 /*:
  * @target MZ
- * @plugindesc v1.0.3 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.4 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -158,6 +159,7 @@
  * It saves global data on game exit or restart, on standard saves and loads,
  * and when saving or loading during play with Phileas' Quick Save or Save Manager.
  * A failed global write aborts the save or load operation.
+ * If a slot save is interrupted, the next startup restores the previous save.
  * 
  * However, I cannot guarantee that data will be saved
  * if the game process is terminated abruptly via Task Manager
@@ -252,7 +254,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.3 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.4 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *
@@ -403,6 +405,8 @@
  * сохранении и загрузке, а также при сохранении и загрузке во время игры
  * через Phileas' Quick Save и Save Manager.
  * Ошибка записи глобальных данных прерывает сохранение или загрузку.
+ * После прерывания записи слота следующий запуск восстановит состояние,
+ * которое было до начала сохранения.
  * Однако я не могу гарантировать сохранение данных при внезапном завершении
  * процесса игры через диспетчер задач или при закрытии вкладки браузера с игрой.
  * 
@@ -512,8 +516,18 @@ GlobalDataManager.saveData = async function() {
     });
 };
 
+GlobalDataManager.withSaveLock = function(operation) {
+    if (!StorageManager.isLocalMode() && navigator.locks) {
+        return navigator.locks.request(StorageManager.forageKey(this._transactionName), operation);
+    }
+    return operation();
+};
+
 GlobalDataManager.queueWrite = function(operation) {
-    const pending = this._saveQueue.catch(() => {}).then(operation);
+    const pending = this._saveQueue.catch(() => {}).then(() => this.withSaveLock(async () => {
+        await this.recoverSaveTransaction();
+        return operation();
+    }));
     this._saveQueue = pending;
     pending.catch(error => console.warn("Phileas Global Data could not save:", error));
     return pending;
@@ -537,6 +551,40 @@ GlobalDataManager.saveBeforeSlot = async function(system) {
     this.checkActiveSystem(system);
 };
 
+GlobalDataManager.loadZipIfPresent = function(name) {
+    if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return Promise.resolve(null);
+    return StorageManager.loadZip(name);
+};
+
+GlobalDataManager.writeSaveTransaction = async function(backups) {
+    const name = this._transactionName;
+    if (!StorageManager.isLocalMode()) return StorageManager.saveObject(name, backups);
+
+    // Publish the journal only after its full contents are on disk.
+    const zip = await StorageManager.jsonToZip(await StorageManager.objectToJson(backups));
+    const path = StorageManager.filePath(name);
+    const temporary = path + ".tmp";
+    StorageManager.fsMkdir(StorageManager.fileDirectoryPath());
+    StorageManager.fsWriteFile(temporary, zip);
+    StorageManager.fsRename(temporary, path);
+};
+
+GlobalDataManager.restoreSaveTransaction = async function(backups) {
+    for (const [name, zip] of backups.slice().reverse()) {
+        if (zip == null) await StorageManager.remove(name);
+        else await StorageManager.saveZip(name, zip);
+    }
+    await StorageManager.remove(this._transactionName);
+};
+
+GlobalDataManager.recoverSaveTransaction = async function() {
+    const zip = await this.loadZipIfPresent(this._transactionName);
+    if (zip == null) return;
+    const json = await StorageManager.zipToJson(zip);
+    const backups = await StorageManager.jsonToObject(json);
+    await this.restoreSaveTransaction(backups);
+};
+
 GlobalDataManager.saveSlot = async function(saveName, savefileId) {
     const system = $gameSystem;
     const numbered = savefileId !== undefined;
@@ -558,29 +606,24 @@ GlobalDataManager.saveSlot = async function(saveName, savefileId) {
             files.push(["global", updatedCatalog]);
         }
 
-        const backups = await Promise.all(files.map(([name]) => {
-            if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return null;
-            return StorageManager.loadZip(name);
-        }));
+        const backups = await Promise.all(files.map(async ([name]) => [name, await this.loadZipIfPresent(name)]));
         this.checkActiveSystem(system);
 
-        let writing = 0;
+        // A restart can interrupt any of the writes below. Keep the old files
+        // until every write has succeeded, so boot can restore the same save.
+        await this.writeSaveTransaction(backups);
         try {
             for (const [name, content] of files) {
-                writing++;
-                await StorageManager.saveObject(name, content);
                 this.checkActiveSystem(system);
+                await StorageManager.saveObject(name, content);
             }
+            this.checkActiveSystem(system);
+            await StorageManager.remove(this._transactionName);
         } catch (error) {
-            while (writing > 0) {
-                const index = --writing;
-                const [name] = files[index];
-                try {
-                    if (backups[index] == null) await StorageManager.remove(name);
-                    else await StorageManager.saveZip(name, backups[index]);
-                } catch (restoreError) {
-                    console.error("Could not restore " + name + " after a failed save:", restoreError);
-                }
+            try {
+                await this.restoreSaveTransaction(backups);
+            } catch (restoreError) {
+                console.error("Could not roll back an interrupted save:", restoreError);
             }
             throw error;
         }
@@ -597,12 +640,15 @@ GlobalDataManager.loadData = function() {
         return Promise.resolve();
     }
 
-    this._loadPromise ??= StorageManager.loadObject(this._globalSaveFileName).then(content => {
+    const name = this._globalSaveFileName;
+    this._loadPromise ??= (async () => {
+        if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return;
+        const content = await StorageManager.loadObject(name);
         if (!this._loaded && content && Array.isArray(content.switches) && Array.isArray(content.variables)) {
             this._cachedContent = content;
             this.extractGlobalSaveContent();
         }
-    }).catch(error => console.warn("Phileas Global Data could not load:", error)).finally(() => {
+    })().catch(error => console.warn("Phileas Global Data could not load:", error)).finally(() => {
         this._loaded = true;
     });
     return this._loadPromise;
@@ -715,6 +761,8 @@ GlobalDataManager._type = {
 };
 
 GlobalDataManager._globalSaveFileName = "phileas_global";
+// StorageManager adds its own extension. Named slots cannot end with a dot.
+GlobalDataManager._transactionName = "phileas_global_transaction.";
 
 
  (function() {
@@ -840,6 +888,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
         if (globalThis.Phileas_FileManager?.handlesGlobalDataSave) {
             return Original_DataManager_saveGame.call(this, savefileId, beforeSave);
         }
+        beforeSave?.();
         return GlobalDataManager.saveSlot(this.makeSavename(savefileId), savefileId);
     };
 
@@ -852,14 +901,20 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
         return Original_Game_Interpreter_updateWaitMode.call(this);
     };
 
+    let recoveryError;
     const Original_DataManager_loadGlobalInfo = DataManager.loadGlobalInfo;
     DataManager.loadGlobalInfo = function() {
-        Original_DataManager_loadGlobalInfo.call(this);
-        GlobalDataManager.loadData();
+        GlobalDataManager.withSaveLock(() => GlobalDataManager.recoverSaveTransaction()).then(() => {
+            Original_DataManager_loadGlobalInfo.call(this);
+            return GlobalDataManager.loadData();
+        }).catch(error => {
+            recoveryError = error;
+        });
     };
 
     const Original_DataManager_isGlobalInfoLoaded = DataManager.isGlobalInfoLoaded;
     DataManager.isGlobalInfoLoaded = function() {
+        if (recoveryError) throw recoveryError;
         return Original_DataManager_isGlobalInfoLoaded.call(this) && GlobalDataManager._loaded;
     };
 

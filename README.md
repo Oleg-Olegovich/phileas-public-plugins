@@ -14,6 +14,6 @@ The original Phileas plugins for RPG Maker MZ and MV are released under the MIT 
 
 Авторские плагины Phileas для RPG Maker MZ и MV распространяются по лицензии MIT. Их можно использовать в коммерческих и некоммерческих проектах, изменять и распространять. Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах. У сторонних компонентов свои условия лицензирования. [Текст лицензии MIT](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE)
 
-The bundled `plugins/xlsx.js` is SheetJS Community Edition 0.20.3, distributed under Apache License 2.0. [SheetJS license](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/licenses/SheetJS-LICENSE.txt)
+The bundled `plugins/xlsx.js` is SheetJS Community Edition 0.20.3, distributed under Apache License 2.0. [SheetJS license](https://www.apache.org/licenses/LICENSE-2.0)
 
-Файл `plugins/xlsx.js` содержит SheetJS Community Edition 0.20.3 под лицензией Apache 2.0. [Текст лицензии SheetJS](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/licenses/SheetJS-LICENSE.txt)
+Файл `plugins/xlsx.js` содержит SheetJS Community Edition 0.20.3 под лицензией Apache 2.0. [Текст лицензии SheetJS](https://www.apache.org/licenses/LICENSE-2.0)

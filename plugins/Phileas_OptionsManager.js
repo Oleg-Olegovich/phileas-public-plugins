@@ -29,10 +29,11 @@
 // 2026.December.14 Ver1.5.10 Validate message speeds and apply global options after a save loads
 // 2026.December.14 Ver1.5.11 Synchronize fullscreen with the browser and restore it after a user gesture if required
 // 2026.December.14 Ver1.5.12 Apply the configured text speed with Skipping Messages in either plugin order
+// 2026.December.17 Ver1.5.13 Read the current game switches and variables when rebuilding the options window
 
 /*:
  * @target MZ
- * @plugindesc v1.5.12 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.13 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -149,7 +150,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.12 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.13 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options
@@ -925,28 +926,16 @@
                 break;
         }
         
-        for (let i = 0; i < arr.length; ++i) {
-            this.addCommand(arr[i][1], arr[i][0]);
-            let co = customOptions[arr[i][0]];
-            let n = co[1];
-            let value = this.getConfigValue(arr[i][0]);
-            if (value == undefined) {
-                if (arr[i][2] === true) {
-                    value = $gameSwitches.value(n);
-                }
-                else {
-                    const varValue = $gameVariables.value(n);
-                    if (varValue < co[2]) {
-                        $gameVariables.setValue(n, co[2]);
-                    }
-                    else if (varValue > co[3]) {
-                        $gameVariables.setValue(n, co[3]);
-                    }
-                    
-                    value = $gameVariables.value(n);
-                }
-                
-                this.changeValue(arr[i][0], value);
+        for (const [symbol, name, isSwitch] of arr) {
+            this.addCommand(name, symbol);
+            const [, id, min, max] = customOptions[symbol];
+            if (isSwitch) {
+                this.setConfigValue(symbol, $gameSwitches.value(id));
+            } else {
+                const value = $gameVariables.value(id);
+                if (value < min) $gameVariables.setValue(id, min);
+                else if (value > max) $gameVariables.setValue(id, max);
+                this.setConfigValue(symbol, $gameVariables.value(id));
             }
         }
     };

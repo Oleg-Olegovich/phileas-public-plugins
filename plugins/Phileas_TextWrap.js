@@ -15,10 +15,11 @@
 // 2025.July.27 Ver1.1.7 Fixed choices
 // 2026.December.13 Ver1.1.8 Wrap expanded text and use the native portrait margin
 // 2026.December.14 Ver1.1.9 Use engine pagination to keep variable-height lines and the final choice in order
+// 2026.December.17 Ver1.1.10 Wrap queued messages using the pending message window width regardless of plugin order
 
 /*:
  * @target MZ
- * @plugindesc v1.1.9 Automatic text wrapping.
+ * @plugindesc v1.1.10 Automatic text wrapping.
  * @author Phileas
  *
  * @command getWrappedText
@@ -245,6 +246,7 @@
     
     const Origin_startMessage = Window_Message.prototype.startMessage;
     Window_Message.prototype.startMessage = function() {
+        this.phileasApplyPendingMessageResize?.();
         this.resetFontSettings();
         const message = $gameMessage;
         // Open Menu Plus can restore pages queued by an older version.

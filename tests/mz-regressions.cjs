@@ -485,6 +485,7 @@ test("Pictures Collision reads the current picture before the sprite updates", [
 }));
 
 require("./mz-commands.cjs")(test);
+require("./mz-review-regressions.cjs")(test);
 
 test("A stock MZ save opens with the updated plugins", [], async (page, origin) => {
     await page.evaluate(async () => {

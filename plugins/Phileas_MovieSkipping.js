@@ -7,10 +7,11 @@
 // 2025.January.19 Ver1.0.2 Fixed command with blacklist
 // 2025.July.18 Ver1.1.0 Added confirmation window
 // 2026.December.14 Ver1.1.1 Correct input handling during movies and their confirmation window
+// 2026.December.17 Ver1.1.2 Keep cursor visibility settings when confirming a skip and stop the paused video on confirmation
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Movie playback with skip function
+ * @plugindesc v1.1.2 Movie playback with skip function
  * @author Phileas
  *
  * @param confirmationWindow
@@ -202,7 +203,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Воспроизведение видео с опцией пропуска
+ * @plugindesc v1.1.2 Воспроизведение видео с опцией пропуска
  * @author Phileas
  *
  * @param confirmationWindow
@@ -430,9 +431,11 @@
 
         Video._element.pause();
         Video._updateVisibility(false);
-        try {
-            PluginManager.callCommand(this, "Phileas_Cursor", "show");
-        } catch {};
+        if (document.body.style.cursor === "none") {
+            this._cursorStyles = [Graphics._canvas, Video._element].filter(element => element?.style)
+                .map(element => [element, element.style.cursor]);
+            for (const [element] of this._cursorStyles) element.style.cursor = "default";
+        }
     };
 
     Scene_SkipConfirmation.prototype.getBitmapFromCurrentVideoFrame = function() {
@@ -509,9 +512,8 @@
     };
 
     Scene_SkipConfirmation.prototype.okHandler = function() {
-        this.closeScene();
         stopMovie();
-        removeAllHandlers();
+        this.closeScene();
     };
 
     Scene_SkipConfirmation.prototype.cancelHandler = function() {
@@ -524,6 +526,11 @@
     Scene_SkipConfirmation.prototype.closeScene = function() {
         this._commandWindow.close();
         this.popScene();
+    };
+
+    Scene_SkipConfirmation.prototype.terminate = function() {
+        for (const [element, cursor] of this._cursorStyles ?? []) element.style.cursor = cursor;
+        Scene_Base.prototype.terminate.call(this);
     };
 
 
@@ -694,7 +701,7 @@
     }
 
     function stopMovie() {
-        if (!Video.isPlaying()) {
+        if (!Video.isPlaying() && !confirmationPending) {
             return;
         }
 

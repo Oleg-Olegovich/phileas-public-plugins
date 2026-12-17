@@ -10,10 +10,11 @@
 // 2025.February.10 Ver1.3.0 Added dimmer window settings
 // 2026.December.14 Ver1.3.1 Allow negative horizontal offsets and use a separate default value
 // 2026.December.14 Ver1.3.2 Preserve legacy offsets and active dialogue, and store window settings per save
+// 2026.December.17 Ver1.3.3 Apply pending message window sizes before wrapping and correct the English color struct annotation
 
 /*:
  * @target MZ
- * @plugindesc v1.3.2 Customization of the size and position of message and choice lists windows
+ * @plugindesc v1.3.3 Customization of the size and position of message and choice lists windows
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -168,7 +169,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.3.2 Кастомизация размера и положения окон сообщений и списков выбора
+ * @plugindesc v1.3.3 Кастомизация размера и положения окон сообщений и списков выбора
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -321,7 +322,7 @@
  * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
-/*~struct~ColorStruct
+/*~struct~ColorStruct:
  * @param red
  * @text Red
  * @type number
@@ -488,22 +489,22 @@
         return rect;
     };
 
-    function resizePendingMessage(window) {
+    Window_Message.prototype.phileasApplyPendingMessageResize = function() {
         const scene = SceneManager._scene;
-        if (scene?._messageWindow === window && pendingResize.delete(window)) {
-            resizeMessageWindow(window, scene.messageWindowRect());
+        if (scene?._messageWindow === this && pendingResize.delete(this)) {
+            resizeMessageWindow(this, scene.messageWindowRect());
         }
-    }
+    };
 
     const Origin_terminateMessage = Window_Message.prototype.terminateMessage;
     Window_Message.prototype.terminateMessage = function() {
         Origin_terminateMessage.call(this);
-        if (!$gameMessage.isBusy()) resizePendingMessage(this);
+        if (!$gameMessage.isBusy()) this.phileasApplyPendingMessageResize();
     };
 
     const Origin_startMessage = Window_Message.prototype.startMessage;
     Window_Message.prototype.startMessage = function() {
-        resizePendingMessage(this);
+        this.phileasApplyPendingMessageResize();
         Origin_startMessage.call(this);
     };
 

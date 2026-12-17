@@ -9,10 +9,11 @@
 // 2025.June.09 Ver1.0.4 Added bitmap compression
 // 2025.October.11 Ver1.0.5 Fixed screenshot loading in a project with encrypted images
 // 2026.December.14 Ver1.0.6 Correct paged slot selection and associate screenshots with the saved slot
+// 2026.December.17 Ver1.0.7 Redraw the displayed save slot when its thumbnail becomes available
 
 /*:
  * @target MZ
- * @plugindesc v1.0.6 A novel-style save menu
+ * @plugindesc v1.0.7 A novel-style save menu
  * @author Phileas
  * 
  * @param screenshotSettings
@@ -136,7 +137,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.6 Меню сохранений в стиле новеллы
+ * @plugindesc v1.0.7 Меню сохранений в стиле новеллы
  * @author Phileas
  *
  * @param screenshotSettings
@@ -362,6 +363,14 @@
         const fileName = getFileName(savefileId, info);
         const data = Utils.isNwjs() ? Buffer.from(dataURL.split(",")[1], "base64") : dataURL;
         await Phileas_FileManager.writeFile(fileName, data);
+
+        const scene = SceneManager._scene;
+        if (scene instanceof Scene_File && DataManager.savefileInfo(savefileId) === info) {
+            const list = scene._listWindow;
+            const index = list?.savefileIdToIndex(savefileId);
+            if (list?.isCurrentPage(index)) list.redrawItem(index - $page * list.maxPageItems());
+        }
+
         if (previousInfo) {
             const previousName = getFileName(savefileId, previousInfo);
             if (previousName && previousName !== fileName) await Phileas_FileManager.removeFile(previousName);
@@ -697,7 +706,7 @@
             if (bitmap && !bitmap.isReady()) {
                 bitmap.addLoadListener(() => {
                     if (this.contents && !this.destroyed && this.isCurrentPage(index) &&
-                        DataManager.savefileInfo(savefileId)?.timestamp === info.timestamp) {
+                        DataManager.savefileInfo(savefileId) === info) {
                         this.clearItem(rectIndex);
                         this.drawItemBackground(rectIndex);
                         this.changePaintOpacity(this.isEnabled(savefileId));

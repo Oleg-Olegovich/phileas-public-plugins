@@ -20,10 +20,11 @@
 // 2025.January.06 Ver1.3.10 Fixed cursor hiding
 // 2026.December.14 Ver1.3.11 Preload cursors without replacing map data and guard unavailable gamepad states
 // 2026.December.14 Ver1.3.12 Apply cursor changes immediately, handle sparse event IDs, and avoid parallel animation callbacks
+// 2026.December.17 Ver1.3.13 Reset cursor visibility on New Game, restore the basic cursor over plain events, and decode encrypted cursor images
 
 /*:
  * @target MZ
- * @plugindesc v1.3.12 Advanced cursor configuration
+ * @plugindesc v1.3.13 Advanced cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -367,7 +368,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.12 Расширенная конфигурация курсора
+ * @plugindesc v1.3.13 Расширенная конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -909,6 +910,8 @@
     }
     var isFrozen = false;
     let cursorUpdateQueued = false;
+    let cursorMediaReady = false;
+    const encryptedCursorUrls = new Map();
     setCurrentCursor(defaultCursor);
 
     PluginManager.registerCommand("Phileas_Cursor", "setDefaultCursor", setDefaultCursor);
@@ -937,9 +940,21 @@
             return;
         }
 
-        //ImageManager.loadSystem(filename);
+        const path = `${base_url}${Utils.encodeURI(file)}.png`;
+        if (Utils.hasEncryptedImages()) {
+            if (encryptedCursorUrls.has(file)) return;
+            encryptedCursorUrls.set(file, null);
+            const bitmap = Bitmap.load(path);
+            bitmap.addLoadListener(() => {
+                encryptedCursorUrls.set(file, bitmap.canvas.toDataURL("image/png"));
+                bitmap.destroy();
+                scheduleCursorUpdate();
+            });
+            return;
+        }
+
         const img = new Image();
-        img.src = `${base_url}${file}.png`;
+        img.src = path;
         img.onload = () => phileasCursorsCash.add(file);
         img.onerror = () => console.log(`Failed to load cursor image ${file}.png`);
     }
@@ -955,7 +970,7 @@
         if (cursorData.CursorPictureOnClick != "") {
             preloadCursorImage(cursorData.CursorPictureOnClick);
             for (let i = 1; i < cursorData.CursorClickFramesNumber; ++i) {
-                preloadCursorImage(cursorData.CursorPicture + String(i));
+                preloadCursorImage(cursorData.CursorPictureOnClick + String(i));
             }
         }
     }
@@ -1045,7 +1060,14 @@
 //-----------------------------------------------------------------------------
 // Main
 
+    function cursorImageUrl(file) {
+        if (!Utils.hasEncryptedImages()) return `${base_url}${Utils.encodeURI(file)}.png`;
+        preloadCursorImage(file);
+        return encryptedCursorUrls.get(file);
+    }
+
     function setPhileasCursorConfiguration(data) {
+        if (currentHidden || !cursorMediaReady || !data) return;
         let file = "";
 
         if (currentClick && data.CursorPictureOnClick != "") {
@@ -1060,19 +1082,22 @@
             }
         }
 
+        const url = file ? cursorImageUrl(file) : "";
         if (currentCursorSet.file == file
+            && currentCursorSet.url === url
             && currentCursorSet.x == data.CursorXOffset
             && currentCursorSet.y == data.CursorYOffset) {
             return;
         }
 
         currentCursorSet.file = file;
+        currentCursorSet.url = url;
         currentCursorSet.x = data.CursorXOffset;
         currentCursorSet.y = data.CursorYOffset;
 
-        document.body.style.cursor = file == ""
-            ? "default"
-            : `url("${base_url}${file}.png") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`;
+        document.body.style.cursor = url
+            ? `url("${url}") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`
+            : file ? fallbackStyle : "default";
     }
 
     function scheduleCursorUpdate() {
@@ -1324,11 +1349,7 @@
         const mapY = $gameMap.canvasToMapY(y);
         const events = $gameMap.eventsXy(mapX, mapY);
 
-        if (events.every(event => event._erased)) {
-            changeCursorToBasic();
-            return;
-        }
-
+        let eventCursor = null;
         for (let i = 0; i < events.length; ++i) {
             if (events[i]._erased) continue;
             let cursorData = events[i].phileasCursorData;
@@ -1339,18 +1360,15 @@
                 cursorData = events[i].phileasCursorData;
             }
 
-            if (cursorData == undefined) {
-                return;
-            }
-
             if (cursorData.CursorStartOnHover) {
                 events[i].start();
             }
 
-            if (cursorData.CursorPicture) {
-                setCurrentCursor(cursorData);
-            }
+            if (cursorData.CursorPicture) eventCursor = cursorData;
         }
+
+        if (eventCursor) setCurrentCursor(eventCursor);
+        else changeCursorToBasic();
     };
 
     TouchInput.phileasCheckClickEventCursors = function(x, y) {
@@ -1387,7 +1405,9 @@
     const Origin_loaded = Scene_Boot.prototype.onDatabaseLoaded;
     Scene_Boot.prototype.onDatabaseLoaded = function() {
         Origin_loaded.call(this);
+        cursorMediaReady = true;
         preloadCursorImages();
+        scheduleCursorUpdate();
     };
 
     const Origin_Scene_Title_create = Scene_Title.prototype.create;
@@ -1400,8 +1420,11 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
-        changeCursorToBasic();
+        currentClick = false;
         isFrozen = isFrozenDefault;
+        currentFrame = currentClickFrame = 0;
+        if (hideAtStartup) hide();
+        else show();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;

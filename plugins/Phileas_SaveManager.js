@@ -7,10 +7,11 @@
 // 2026.December.13 Ver1.1.1 Validate saved game objects before restoring the game
 // 2026.December.14 Ver1.1.2 Preserve the save slot and running game when a Global Data write fails
 // 2026.December.14 Ver1.1.3 Capture numbered and named saves at the same time as Global Data
+// 2026.December.17 Ver1.1.4 Queue numbered plugin saves with stock saves to keep the catalog consistent when a write fails
 
 /*:
  * @target MZ
- * @plugindesc v1.1.3 Extends save control
+ * @plugindesc v1.1.4 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -126,7 +127,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.3 Расширяет управление сохранениями
+ * @plugindesc v1.1.4 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -314,6 +315,29 @@
         }
     };
 
+    if (!DataManager.phileasQueuesNumberedSaves) {
+        DataManager.phileasQueuesNumberedSaves = true;
+        const saveGame = DataManager.saveGame;
+        DataManager.saveGame = function(savefileId, beforeSave) {
+            if (globalThis.Phileas_FileManager?.queueSaveOperation || globalThis.GlobalDataManager?.saveSlot) {
+                return saveGame.call(this, savefileId, beforeSave);
+            }
+
+            const system = $gameSystem;
+            return this.phileasQueueSaveOperation(() => {
+                if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                return this.phileasWriteNumberedSlot(savefileId, async () => {
+                    if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                    beforeSave?.();
+                    this.phileasCatalogWrite = null;
+                    const result = await saveGame.call(this, savefileId);
+                    await this.phileasCatalogWrite;
+                    return result;
+                });
+            });
+        };
+    }
+
     function assertSaveName(name) {
         if (typeof name !== "string" || !name || /[.\s]$|[<>:"/\\|?*\x00-\x1f]/.test(name)
             || /^(?:global|config|phileas_global|seenMsgCash)$/i.test(name)
@@ -355,27 +379,17 @@
         if (this !== $gameSystem) return;
         const globals = globalThis.GlobalDataManager;
         const files = globalThis.Phileas_FileManager;
-        // File Manager already queues DataManager.saveGame for numbered slots.
-        if (slot !== null && files?.queueSaveOperation) {
-            if (files.supportsSavePreparation && (!globals || globals.saveSlot)) {
-                return DataManager.saveGame(slot, () => this.onBeforeSave());
+        if (slot !== null) {
+            if (files?.queueSaveOperation && (!files.supportsSavePreparation || (globals && !globals.saveSlot))) {
+                this.onBeforeSave();
+                return DataManager.saveGame(slot);
             }
-            this.onBeforeSave();
-            return DataManager.saveGame(slot);
+            return DataManager.saveGame(slot, () => this.onBeforeSave());
         }
 
         return DataManager.phileasQueueSaveOperation(async () => {
             if (this !== $gameSystem) return;
             this.onBeforeSave();
-            if (slot !== null) {
-                if (globals?.saveSlot) return DataManager.saveGame(slot);
-                return DataManager.phileasWriteNumberedSlot(slot, async () => {
-                    DataManager.phileasCatalogWrite = null;
-                    const result = await DataManager.saveGame(slot);
-                    await DataManager.phileasCatalogWrite;
-                    return result;
-                });
-            }
             if (globals?.saveSlot) return globals.saveSlot(file);
             const contents = DataManager.makeSaveContents();
             const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;

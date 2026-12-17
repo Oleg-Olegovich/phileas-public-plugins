@@ -15,10 +15,11 @@
 // 2025.January.08 Ver1.3.1 Fixed center picture rendering
 // 2025.April.06 Ver1.4.0 Added font family tag
 // 2026.December.14 Ver1.4.1 Keep event notes intact and restore label settings across saves
+// 2026.December.17 Ver1.4.2 Keep original and previously overridden label tags across maps and saves, and fix image chooser directories
 
 /*:
  * @target MZ
- * @plugindesc v1.4.1 Labels above map events
+ * @plugindesc v1.4.2 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -175,7 +176,7 @@
  * @arg LabelImage
  * @text Image
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Image position
@@ -226,7 +227,7 @@
  * @arg LabelImage
  * @text Image
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Image position
@@ -306,7 +307,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.4.1 Надписи над событиями карты
+ * @plugindesc v1.4.2 Надписи над событиями карты
  * @author Phileas
  *
  * @param Draw by default
@@ -473,7 +474,7 @@
  * @arg LabelImage
  * @text Картинка
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Позиция картинки
@@ -524,7 +525,7 @@
  * @arg LabelImage
  * @text Картинка
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Позиция картинки
@@ -704,6 +705,21 @@
 
         return meta;
     };
+
+    function getLabelOverrides(text) {
+        if (typeof text === "string" && !text.trim()) return { LabelText: "", LabelImage: "" };
+        return getMeta(text);
+    }
+
+    function mergeLabelOverrides(previous, text) {
+        const meta = { ...getLabelOverrides(previous), ...getLabelOverrides(text) };
+        return PhileasEventLabelSettings.tags.filter(tag => meta[tag] !== undefined)
+            .map(tag => meta[tag] === true ? `<${tag}>` : `<${tag}:${meta[tag]}>`).join("");
+    }
+
+    function labelNote(note, overrides) {
+        return overrides === "" ? note + "<LabelText:><LabelImage:>" : note + (overrides ?? "");
+    }
 
     Window_PhileasEventLabel.prototype.setPhileasLabelData = function(data) {
         if (typeof data === "string" && data.trim() === "") {
@@ -936,9 +952,7 @@
 
         for (var i = 0; i < events.length; ++i) {
             if (events[i]._character instanceof Game_Player) {
-                $gamePlayer.note = playerLabelText != null
-                    ? playerLabelText
-                    : PhileasEventLabelSettings.defaultPlayerLabel;
+                $gamePlayer.note = labelNote(PhileasEventLabelSettings.defaultPlayerLabel, playerLabelText);
                 playerLabelWindow = new Window_PhileasEventLabel($gamePlayer, true, events[i].visible);
                 events[i].phileasEventLabelWindow = playerLabelWindow;
                 continue;
@@ -950,7 +964,7 @@
 
             let e = events[i]._character.event();
 
-            const note = commandEventLabels[$gameMap._mapId]?.[e.id] ?? e.note;
+            const note = labelNote(e.note, commandEventLabels[$gameMap._mapId]?.[e.id]);
             const meta = getMeta(note);
 
             if (meta.LabelText != undefined || meta.LabelImage != undefined) {
@@ -1023,7 +1037,9 @@
         if (commandEventLabels[$gameMap._mapId] == undefined) {
             commandEventLabels[$gameMap._mapId] = {};
         }
-        commandEventLabels[$gameMap._mapId][eventId] = text;
+        const labels = commandEventLabels[$gameMap._mapId];
+        const merged = mergeLabelOverrides(labels[eventId], text);
+        labels[eventId] = merged || undefined;
 
         let label = undefined;
         if (eventId in scene.phileasLabelWindows) {
@@ -1051,9 +1067,9 @@
             text = "";
         }
 
-        playerLabelText = text;
-        playerLabelWindow.setPhileasLabelData(text);
-        playerLabelWindow.drawPhileasLabel();
+        playerLabelText = mergeLabelOverrides(playerLabelText, text) || null;
+        playerLabelWindow?.setPhileasLabelData(text);
+        playerLabelWindow?.drawPhileasLabel();
     }
 
     function setPhileasEventLabelText(params) {

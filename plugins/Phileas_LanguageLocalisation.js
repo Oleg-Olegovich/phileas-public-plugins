@@ -21,10 +21,11 @@
 // 2025.May.06 Ver1.3.3 Fixed config loading
 // 2026.April.05 Ver1.3.4 Fixed processing of nested arrays
 // 2026.December.13 Ver1.3.5 Refresh localized BGM and BGS buffers and update SheetJS
+// 2026.December.17 Ver1.3.6 Translate the full actor name before applying the name input limit and restore the translated default
 
 /*:
  * @target MZ
- * @plugindesc v1.3.5 Language localizations of text in the game
+ * @plugindesc v1.3.6 Language localizations of text in the game
  * @author Phileas
  * 
  * @param option
@@ -355,7 +356,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.5 Языковые локализации текста в игре
+ * @plugindesc v1.3.6 Языковые локализации текста в игре
  * @author Phileas
  * 
  * @param option
@@ -1653,7 +1654,8 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     const Origin_Window_NameEdit_setup = Window_NameEdit.prototype.setup;
     Window_NameEdit.prototype.setup = function(actor, maxLength) {
         Origin_Window_NameEdit_setup.call(this, actor, maxLength);
-        this._name = getText(this._name).slice(0, this._maxLength);
+        this._name = getText(actor.name()).slice(0, this._maxLength);
+        this._defaultName = this._name;
         this._index = this._name.length;
     };
 

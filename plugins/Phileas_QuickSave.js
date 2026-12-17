@@ -8,10 +8,11 @@
 // 2026.December.13 Ver1.1.2 Protect the running game when quick or numbered loading fails
 // 2026.December.14 Ver1.1.3 Wait for Global Data before replacing a named quick save or loading a game
 // 2026.December.14 Ver1.1.4 Capture numbered and named quick saves at the same time as Global Data
+// 2026.December.17 Ver1.1.5 Queue numbered quick saves with standard saves and require message state support to save during dialogue
 
 /*:
  * @target MZ
- * @plugindesc v1.1.4 Quick save&load
+ * @plugindesc v1.1.5 Quick save&load
  * @author Phileas
  * 
  * 
@@ -191,6 +192,8 @@
  *    Specify the numeric codes of the keyboard keys to be used
  *    for quick saving and loading. For example: 117 and 118 (these are F6 and F7).
  *    Saving with the buttons or hotkeys is available on the map when saving is enabled.
+ *    Finish the current message or choice before quick saving unless Open Menu Plus
+ *    is handling the message state.
  * 4) Similarly, you can configure the buttons and keys for regular saving and loading.
  *    These open the standard file selection screen from the map.
  *    Load shortcuts are suspended while the Simple Input Window is active.
@@ -216,7 +219,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.4 Быстрое сохранение и загрузка
+ * @plugindesc v1.1.5 Быстрое сохранение и загрузка
  * @author Phileas
  * 
  * 
@@ -395,6 +398,8 @@
  *    Укажите числовые коды клавиш, которые будут использоваться
  *    для быстрого сохранения и загрузки. Например: 117 и 118 (это F6 и F7).
  *    Кнопки и клавиши сохранения работают на карте, когда сохранение разрешено.
+ *    Завершите диалог или выбор перед быстрым сохранением. Во время диалога
+ *    быстрое сохранение доступно, если Open Menu Plus сохраняет состояние окна.
  * 4) Аналогично можно настроить кнопки и клавиши обычного сохранения и загрузки.
  *    Они открывают стандартное окно выбора файла с карты.
  *    Горячие клавиши загрузки отключены на время ввода в Simple Input Window.
@@ -527,6 +532,35 @@
         }
     };
 
+    if (!DataManager.phileasQueuesNumberedSaves) {
+        DataManager.phileasQueuesNumberedSaves = true;
+        const saveGame = DataManager.saveGame;
+        DataManager.saveGame = function(savefileId, beforeSave) {
+            if (globalThis.Phileas_FileManager?.queueSaveOperation || globalThis.GlobalDataManager?.saveSlot) {
+                return saveGame.call(this, savefileId, beforeSave);
+            }
+
+            const system = $gameSystem;
+            return this.phileasQueueSaveOperation(() => {
+                if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                return this.phileasWriteNumberedSlot(savefileId, async () => {
+                    if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                    beforeSave?.();
+                    this.phileasCatalogWrite = null;
+                    const result = await saveGame.call(this, savefileId);
+                    await this.phileasCatalogWrite;
+                    return result;
+                });
+            });
+        };
+    }
+
+    function canSaveMessageState() {
+        if (!$gameMessage.isBusy()) return true;
+        if (!$gameTemp.getChoicesInterpreter) return false;
+        return !$gameMessage.isChoice() || !!$gameTemp.getChoicesInterpreter();
+    }
+
     function canSaveOnMap() {
         const scene = SceneManager._scene;
         return scene instanceof Scene_Map && scene.isActive() && $gameSystem.isSaveEnabled();
@@ -556,7 +590,7 @@
     };
 
     DataManager.quickSave = function() {
-        if (!canSaveOnMap() || quickLoadInProgress || quickSaveInProgress) {
+        if (!canSaveOnMap() || !canSaveMessageState() || quickLoadInProgress || quickSaveInProgress) {
             return quickSaveInProgress;
         }
 
@@ -565,40 +599,35 @@
             const slot = this.tryGetSavefileId($saveFileName);
             const system = $gameSystem;
             const globals = globalThis.GlobalDataManager;
-            const save = async () => {
-                if (system !== $gameSystem) return false;
-                system.onBeforeSave();
-                if (slot !== null) {
-                    if (globals?.saveSlot) {
-                        await this.saveGame(slot);
-                    } else {
-                        await this.phileasWriteNumberedSlot(slot, async () => {
-                            this.phileasCatalogWrite = null;
-                            await this.saveGame(slot);
-                            await this.phileasCatalogWrite;
-                        });
-                    }
-                } else if (globals?.saveSlot) {
-                    await globals.saveSlot($saveFileName);
-                } else {
-                    const contents = this.makeSaveContents();
-                    const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
-                    if (globals) await rememberGlobalData();
-                    if (system !== $gameSystem) return false;
-                    await StorageManager.saveObject($saveFileName, snapshot);
-                }
-                return true;
-            };
             const files = globalThis.Phileas_FileManager;
-            if (slot !== null && files?.queueSaveOperation) {
-                if (files.supportsSavePreparation && (!globals || globals.saveSlot)) {
-                    await this.saveGame(slot, () => system.onBeforeSave());
-                } else {
-                    system.onBeforeSave();
+            const beforeSave = () => {
+                if (!canSaveMessageState()) throw new Error("Finish the current message before saving.");
+                system.onBeforeSave();
+            };
+
+            if (slot !== null) {
+                if (files?.queueSaveOperation && (!files.supportsSavePreparation || (globals && !globals.saveSlot))) {
+                    beforeSave();
                     await this.saveGame(slot);
+                } else {
+                    await this.saveGame(slot, beforeSave);
                 }
-            } else if (!await this.phileasQueueSaveOperation(save)) {
-                return;
+            } else {
+                const saved = await this.phileasQueueSaveOperation(async () => {
+                    if (system !== $gameSystem || !canSaveMessageState()) return false;
+                    beforeSave();
+                    if (globals?.saveSlot) {
+                        await globals.saveSlot($saveFileName);
+                    } else {
+                        const contents = this.makeSaveContents();
+                        const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
+                        if (globals) await rememberGlobalData();
+                        if (system !== $gameSystem) return false;
+                        await StorageManager.saveObject($saveFileName, snapshot);
+                    }
+                    return true;
+                });
+                if (!saved) return;
             }
             SoundManager.playSave();
             return 0;

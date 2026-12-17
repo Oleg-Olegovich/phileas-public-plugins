@@ -5,10 +5,11 @@
 // 2025.January.04 Ver1.0.0 First Release
 // 2025.March.07 Ver1.0.1 Fixed cursor picture update
 // 2026.December.14 Ver1.0.2 Preload cursors without replacing map data and guard unavailable gamepad states
+// 2026.December.17 Ver1.0.3 Reset cursor visibility on New Game and decode encrypted cursor images
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Simple cursor configuration
+ * @plugindesc v1.0.3 Simple cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -208,7 +209,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Простая конфигурация курсора
+ * @plugindesc v1.0.3 Простая конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -499,6 +500,8 @@
     var currentClick = false;
     var currentCursor = new PhileasCursorData();
 
+    let cursorMediaReady = false;
+    const encryptedCursorUrls = new Map();
     setCurrentCursor(defaultCursor);
 
     PluginManager.registerCommand("Phileas_SimpleCursor", "setDefaultCursor", setDefaultCursor);
@@ -519,9 +522,21 @@
             return;
         }
 
-        //ImageManager.loadSystem(filename);
+        const path = `${base_url}${Utils.encodeURI(file)}.png`;
+        if (Utils.hasEncryptedImages()) {
+            if (encryptedCursorUrls.has(file)) return;
+            encryptedCursorUrls.set(file, null);
+            const bitmap = Bitmap.load(path);
+            bitmap.addLoadListener(() => {
+                encryptedCursorUrls.set(file, bitmap.canvas.toDataURL("image/png"));
+                bitmap.destroy();
+                setPhileasCursorConfiguration(currentCursor);
+            });
+            return;
+        }
+
         const img = new Image();
-        img.src = `${base_url}${file}.png`;
+        img.src = path;
         img.onload = () => phileasCursorsCash.add(file);
         img.onerror = () => console.log(`Failed to load cursor image ${file}.png`);
     }
@@ -614,7 +629,14 @@
 //-----------------------------------------------------------------------------
 // Main
 
+    function cursorImageUrl(file) {
+        if (!Utils.hasEncryptedImages()) return `${base_url}${Utils.encodeURI(file)}.png`;
+        preloadCursorImage(file);
+        return encryptedCursorUrls.get(file);
+    }
+
     function setPhileasCursorConfiguration(data) {
+        if (currentHidden || !cursorMediaReady || !data) return;
         let file = "";
 
         if (currentClick && data.CursorPictureOnClick != "" && data.CursorPictureOnClick != undefined) {
@@ -623,9 +645,10 @@
             file = data.CursorPicture;
         }
 
-        document.body.style.cursor = file == ""
-        ? "default"
-        : `url("${base_url}${file}.png") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`;
+        const url = file ? cursorImageUrl(file) : "";
+        document.body.style.cursor = url
+            ? `url("${url}") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`
+            : file ? fallbackStyle : "default";
     }
 
     function setCurrentCursor(cursorData) {
@@ -759,7 +782,9 @@
     const Origin_loaded = Scene_Boot.prototype.onDatabaseLoaded;
     Scene_Boot.prototype.onDatabaseLoaded = function() {
         Origin_loaded.call(this);
+        cursorMediaReady = true;
         preloadCursorImages();
+        setPhileasCursorConfiguration(currentCursor);
     };
 
     const Origin_Scene_Title_create = Scene_Title.prototype.create;
@@ -771,7 +796,9 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
-        changeCursorToBasic();
+        currentClick = false;
+        if (hideAtStartup) hide();
+        else show();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
