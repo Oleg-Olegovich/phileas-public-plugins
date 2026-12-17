@@ -4,10 +4,12 @@
 // [Update History]
 // 2025.January.04 Ver1.0.0 First Release
 // 2025.March.07 Ver1.0.1 Fixed cursor picture update
+// 2026.December.14 Ver1.0.2 Preload cursors without replacing map data and guard unavailable gamepad states
+// 2026.December.17 Ver1.0.3 Reset cursor visibility on New Game and decode encrypted cursor images
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Simple cursor configuration
+ * @plugindesc v1.0.3 Simple cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -169,11 +171,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~CursorDataStruct:
@@ -205,7 +209,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Простая конфигурация курсора
+ * @plugindesc v1.0.3 Простая конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -366,11 +370,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~CursorDataStruct:ru
@@ -494,6 +500,8 @@
     var currentClick = false;
     var currentCursor = new PhileasCursorData();
 
+    let cursorMediaReady = false;
+    const encryptedCursorUrls = new Map();
     setCurrentCursor(defaultCursor);
 
     PluginManager.registerCommand("Phileas_SimpleCursor", "setDefaultCursor", setDefaultCursor);
@@ -514,9 +522,21 @@
             return;
         }
 
-        //ImageManager.loadSystem(filename);
+        const path = `${base_url}${Utils.encodeURI(file)}.png`;
+        if (Utils.hasEncryptedImages()) {
+            if (encryptedCursorUrls.has(file)) return;
+            encryptedCursorUrls.set(file, null);
+            const bitmap = Bitmap.load(path);
+            bitmap.addLoadListener(() => {
+                encryptedCursorUrls.set(file, bitmap.canvas.toDataURL("image/png"));
+                bitmap.destroy();
+                setPhileasCursorConfiguration(currentCursor);
+            });
+            return;
+        }
+
         const img = new Image();
-        img.src = `${base_url}${file}.png`;
+        img.src = path;
         img.onload = () => phileasCursorsCash.add(file);
         img.onerror = () => console.log(`Failed to load cursor image ${file}.png`);
     }
@@ -560,34 +580,28 @@
     }
 
     function preloadCursorDataFromEvent(eventData) {
-        preloadCursorData(cursorNoteData);
         preloadCursorDataFromPages(eventData.pages);
     }
 
     function preloadCursorDataFromMaps() {
-        let preloadCounter = 1;
-
-        const Origin_onDataLoad = DataManager.onLoad;
-        DataManager.onLoad = function(object) {
-            Origin_onDataLoad.call(this, object);
-            if (object.events) {
-                for (let i = 1; i < object.events.length; ++i) {
-                    if (object.events[i]) {
-                        preloadCursorDataFromEvent(object.events[i]);
+        for (const info of $dataMapInfos) {
+            if (!info) continue;
+            const name = "Map" + String(info.id).padStart(3, "0") + ".json";
+            const request = new XMLHttpRequest();
+            request.open("GET", "data/" + name);
+            request.overrideMimeType("application/json");
+            request.onload = () => {
+                if (request.status >= 400) return;
+                try {
+                    const data = JSON.parse(request.responseText ?? request.response);
+                    for (const event of data.events || []) {
+                        if (event) preloadCursorDataFromEvent(event);
                     }
+                } catch (error) {
+                    console.warn("Could not preload cursors from " + name, error);
                 }
-            }
-
-            ++preloadCounter;
-            if (preloadCounter == $dataMapInfos.length) {
-                DataManager.onLoad = Origin_onDataLoad;;
-            }
-        };
-
-        for (let i = 1; i < $dataMapInfos.length; ++i) {
-            if ($dataMapInfos[i]) {
-                DataManager.loadMapData($dataMapInfos[i].id);
-            }
+            };
+            request.send();
         }
     }
 
@@ -615,7 +629,14 @@
 //-----------------------------------------------------------------------------
 // Main
 
+    function cursorImageUrl(file) {
+        if (!Utils.hasEncryptedImages()) return `${base_url}${Utils.encodeURI(file)}.png`;
+        preloadCursorImage(file);
+        return encryptedCursorUrls.get(file);
+    }
+
     function setPhileasCursorConfiguration(data) {
+        if (currentHidden || !cursorMediaReady || !data) return;
         let file = "";
 
         if (currentClick && data.CursorPictureOnClick != "" && data.CursorPictureOnClick != undefined) {
@@ -624,9 +645,10 @@
             file = data.CursorPicture;
         }
 
-        document.body.style.cursor = file == ""
-        ? "default"
-        : `url("${base_url}${file}.png") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`;
+        const url = file ? cursorImageUrl(file) : "";
+        document.body.style.cursor = url
+            ? `url("${url}") ${data.CursorXOffset} ${data.CursorYOffset}, ${fallbackStyle}`
+            : file ? fallbackStyle : "default";
     }
 
     function setCurrentCursor(cursorData) {
@@ -677,7 +699,7 @@
             setCurrentCursor(battleCursor);
         } else if (menuCursor.CursorPicture != "" && scene instanceof Scene_MenuBase) {
             setCurrentCursor(menuCursor);
-        } else if (setTitleCursor.CursorPicture != "" && scene instanceof Scene_Title) {
+        } else if (titleCursor.CursorPicture != "" && scene instanceof Scene_Title) {
             setCurrentCursor(titleCursor);
         } else {
             setCurrentCursor(defaultCursor);
@@ -760,7 +782,9 @@
     const Origin_loaded = Scene_Boot.prototype.onDatabaseLoaded;
     Scene_Boot.prototype.onDatabaseLoaded = function() {
         Origin_loaded.call(this);
+        cursorMediaReady = true;
         preloadCursorImages();
+        setPhileasCursorConfiguration(currentCursor);
     };
 
     const Origin_Scene_Title_create = Scene_Title.prototype.create;
@@ -772,7 +796,9 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
-        changeCursorToBasic();
+        currentClick = false;
+        if (hideAtStartup) hide();
+        else show();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -790,13 +816,29 @@
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
         defaultCursor = new PhileasCursorData();
-        defaultCursor.setFromJson(contents.phileasDefaultCursor);
+        if (contents.phileasDefaultCursor) {
+            defaultCursor.setFromJson(contents.phileasDefaultCursor);
+        } else {
+            defaultCursor.setFromParams(parameters["defaultCursor"]);
+        }
         battleCursor = new PhileasCursorData();
-        battleCursor.setFromJson(contents.phileasBattleCursor);
+        if (contents.phileasBattleCursor) {
+            battleCursor.setFromJson(contents.phileasBattleCursor);
+        } else {
+            battleCursor.setFromParams(parameters["battleCursor"]);
+        }
         menuCursor = new PhileasCursorData();
-        menuCursor.setFromJson(contents.phileasMenuCursor);
+        if (contents.phileasMenuCursor) {
+            menuCursor.setFromJson(contents.phileasMenuCursor);
+        } else {
+            menuCursor.setFromParams(parameters["menuCursor"]);
+        }
         titleCursor = new PhileasCursorData();
-        titleCursor.setFromJson(contents.phileasTitleCursor);
+        if (contents.phileasTitleCursor) {
+            titleCursor.setFromJson(contents.phileasTitleCursor);
+        } else {
+            titleCursor.setFromParams(parameters["titleCursor"]);
+        }
 
         changeCursorToBasic();
         if (contents.phileasCursorHidden || false) {
@@ -807,12 +849,12 @@
         }
     };
 
-    if (gamepadHideKeyNumber != 0) {
+    if (gamepadHideKeyNumber != null) {
         const Origin_updateGamepadState = Input._updateGamepadState;
         Input._updateGamepadState = function(gamepad) {
+            const lastState = (this._gamepadStates[gamepad.index] || []).slice();
             Origin_updateGamepadState.call(this, gamepad);
-            const lastState = this._gamepadStates[gamepad.index] || [];
-            let state = this._gamepadStates[gamepad.index];
+            const state = this._gamepadStates[gamepad.index] || [];
             for (let i = 0; i < state.length; ++i) {
                 if (state[i] == true && lastState[i] != true && i == gamepadHideKeyNumber) {
                     switchHide();

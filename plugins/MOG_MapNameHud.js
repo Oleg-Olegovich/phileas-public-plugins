@@ -1,10 +1,11 @@
 //=============================================================================
 // MOG_MapNameHud.js
 //=============================================================================
+// v1.1-Phileas.1 (2026.December.14) Initialize the HUD when loading older saves.
 
 /*:
  * @target MZ
- * @plugindesc (v1.1-Phileas) Apresenta uma Hud com o nome do mapa.
+ * @plugindesc (v1.1-Phileas.1) Apresenta uma Hud com o nome do mapa.
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -82,20 +83,21 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.1-Phileas) +++
+ * +++ MOG Map Name Hud(v1.1-Phileas.1) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
  * Apresenta uma Hud com o nome do mapa.
- * Serão necessários os arquivos. (img/system/)
+ * Coloque as imagens em img/system/.
  *
- * MapName.png
- * MapName_Circle.png
- * MapName_Particles.png 
+ * MapName.png — imagem de fundo.
+ * MapName_Circle.png — se o círculo estiver ativado.
+ * MapName_Particles.png — se as partículas estiverem ativadas e forem usadas.
  *
  * =============================================================================
  * * HISTÓRICO
  * =============================================================================
+ * (v1.1-Phileas.1) Inicializa o HUD ao carregar jogos salvos sem o plugin.
  * (v1.1-Phileas) Added font face option.  
  * (v1.1) Correção na função sort relativo a codificação.  
  *
@@ -103,7 +105,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc (v1.1-Phileas) Отображает HUD с названием карты
+ * @plugindesc (v1.1-Phileas.1) Отображает HUD с названием карты
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -182,7 +184,7 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.1-Phileas) +++
+ * +++ MOG Map Name Hud(v1.1-Phileas.1) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
@@ -191,15 +193,14 @@
  * Файлы картинок располагать в директории
  * img/system/
  *
- * Список требуемых файлов (не требуются,
- * если отключены соответствующие анимации):
- * MapName.png
- * MapName_Circle.png
- * MapName_Particles.png 
+ * MapName.png — основной фон.
+ * MapName_Circle.png — если включён вращающийся круг.
+ * MapName_Particles.png — если включены частицы и их количество больше нуля.
  *
  * =============================================================================
  * * ИСТОРИЯ ИЗМЕНЕНИЙ
  * =============================================================================
+ * (v1.1-Phileas.1) Восстановление HUD при загрузке сохранений, сделанных без плагина.
  * (v1.1-Phileas) Добавил опцию "Название шрифта" и локализовал плагин на русский.  
  * (v1.1) Correção na função sort relativo a codificação.  
  *
@@ -279,6 +280,14 @@ Game_System.prototype.setMapNameTemp = function() {
 	this._mapNameData.duration = 0;
 	this._mapNameData.startDuration = 0;
 	this._mapNameData.endDuration = 0;
+};
+
+var _mog_mhud_extractSaveContents = DataManager.extractSaveContents;
+DataManager.extractSaveContents = function(contents) {
+	_mog_mhud_extractSaveContents.call(this, contents);
+	if (!$gameSystem._mapNameData) {
+		$gameSystem.setMapNameTemp();
+	}
 };
 
 //==============================
@@ -532,11 +541,8 @@ Map_Name_Hud.prototype.updateParticles = function() {
 // * refresh Sprites
 //==============================
 Map_Name_Hud.prototype.refreshParticles = function(sprite,start) {
-	if (start) {
-        var wrange = -this.data().cw2 + Math.randomInt(this.data().cw);
-	} else {
-		var wrange = -this.data().cw2 + Math.randomInt(this.data().cw / 5);
-	};
+	var width = start ? this.data().cw : this.data().cw / 5;
+	var wrange = -this.data().cw2 + Math.randomInt(width);
 	var hrange = -this.data().ch2 + Math.randomInt(this.data().ch);
 	sprite.x = wrange;	
 	sprite.y = hrange;	

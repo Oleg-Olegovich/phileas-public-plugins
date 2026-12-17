@@ -4,10 +4,14 @@
 // [Update History]
 // 2025.December.1 Ver1.0.0 First Release
 // 2026.February.14 Ver1.1.0 Added save&load to file
+// 2026.December.13 Ver1.1.1 Validate saved game objects before restoring the game
+// 2026.December.14 Ver1.1.2 Preserve the save slot and running game when a Global Data write fails
+// 2026.December.14 Ver1.1.3 Capture numbered and named saves at the same time as Global Data
+// 2026.December.17 Ver1.1.4 Queue numbered plugin saves with stock saves to keep the catalog consistent when a write fails
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Extends save control
+ * @plugindesc v1.1.4 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -112,17 +116,18 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial
- * and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Расширяет управление сохранениями
+ * @plugindesc v1.1.4 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -227,12 +232,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих
- * и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
  "use strict";
@@ -247,6 +253,103 @@
 
     let $defaultSettings = null;
     let $settings = null;
+    if (DataManager.phileasCatalogWrite === undefined) {
+        DataManager.phileasCatalogWrite = null;
+        const saveObject = StorageManager.saveObject;
+        StorageManager.saveObject = function(name, object) {
+            const pending = saveObject.call(this, name, object);
+            if (name === "global") {
+                DataManager.phileasCatalogWrite = pending;
+                pending.catch(error => console.error("Could not write the save catalog:", error));
+            }
+            return pending;
+        };
+    }
+
+    const waiting = new WeakSet();
+
+    if (!DataManager.phileasQueueSaveOperation) {
+        let queue = Promise.resolve();
+        DataManager.phileasQueueSaveOperation = function(operation) {
+            const files = globalThis.Phileas_FileManager;
+            if (files?.queueSaveOperation) return files.queueSaveOperation(operation);
+            const pending = queue.then(operation);
+            queue = pending.catch(() => {});
+            return pending;
+        };
+    }
+
+    // This plugin also runs without File Manager.
+    DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+        const globalInfo = this._globalInfo;
+        if (!Array.isArray(globalInfo)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+
+        const saveName = this.makeSavename(savefileId);
+        const previousInfo = globalInfo.slice();
+        const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
+            ? null
+            : await StorageManager.loadZip(saveName);
+        try {
+            return await write(saveName, globalInfo);
+        } catch (error) {
+            if (Object.prototype.hasOwnProperty.call(previousInfo, savefileId)) {
+                globalInfo[savefileId] = previousInfo[savefileId];
+            } else {
+                delete globalInfo[savefileId];
+            }
+            globalInfo.length = previousInfo.length;
+
+            const restoreSave = () => previousZip == null
+                ? StorageManager.remove(saveName)
+                : StorageManager.saveZip(saveName, previousZip);
+            for (const restore of [restoreSave, () => StorageManager.saveObject("global", previousInfo)]) {
+                try {
+                    await restore();
+                } catch (restoreError) {
+                    console.error("Could not roll back the save:", restoreError);
+                }
+            }
+            throw error;
+        }
+    };
+
+    if (!DataManager.phileasQueuesNumberedSaves) {
+        DataManager.phileasQueuesNumberedSaves = true;
+        const saveGame = DataManager.saveGame;
+        DataManager.saveGame = function(savefileId, beforeSave) {
+            if (globalThis.Phileas_FileManager?.queueSaveOperation || globalThis.GlobalDataManager?.saveSlot) {
+                return saveGame.call(this, savefileId, beforeSave);
+            }
+
+            const system = $gameSystem;
+            return this.phileasQueueSaveOperation(() => {
+                if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                return this.phileasWriteNumberedSlot(savefileId, async () => {
+                    if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                    beforeSave?.();
+                    this.phileasCatalogWrite = null;
+                    const result = await saveGame.call(this, savefileId);
+                    await this.phileasCatalogWrite;
+                    return result;
+                });
+            });
+        };
+    }
+
+    function assertSaveName(name) {
+        if (typeof name !== "string" || !name || /[.\s]$|[<>:"/\\|?*\x00-\x1f]/.test(name)
+            || /^(?:global|config|phileas_global|seenMsgCash)$/i.test(name)
+            || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+            || /^file(?:0|[1-9]\d*)$/i.test(name) && !name.startsWith("file")) {
+            throw new Error("Invalid or reserved save file name: " + name);
+        }
+    }
+
+    function rememberGlobalData() {
+        return globalThis.GlobalDataManager?.saveData();
+    }
 
 
 //-----------------------------------------------------------------------------
@@ -270,24 +373,35 @@
         $settings.autosave = $defaultSettings.autosave;
     };
 
-    Game_System.prototype.saveGame = function(file) {
-        this.onBeforeSave();
-
-        const contents = DataManager.makeSaveContents();
-        StorageManager.saveObject(file, contents).then(() => {
-            const savefileId = DataManager.saveManagerTryGetSavefileId(file);
-
-            if (Number.isFinite(savefileId)) {
-                DataManager._globalInfo[savefileId] = DataManager.makeSavefileInfo();
+    Game_System.prototype.saveGame = async function(file) {
+        assertSaveName(file);
+        const slot = DataManager.saveManagerTryGetSavefileId(file);
+        if (this !== $gameSystem) return;
+        const globals = globalThis.GlobalDataManager;
+        const files = globalThis.Phileas_FileManager;
+        if (slot !== null) {
+            if (files?.queueSaveOperation && (!files.supportsSavePreparation || (globals && !globals.saveSlot))) {
+                this.onBeforeSave();
+                return DataManager.saveGame(slot);
             }
+            return DataManager.saveGame(slot, () => this.onBeforeSave());
+        }
 
-            DataManager.saveGlobalInfo();
+        return DataManager.phileasQueueSaveOperation(async () => {
+            if (this !== $gameSystem) return;
+            this.onBeforeSave();
+            if (globals?.saveSlot) return globals.saveSlot(file);
+            const contents = DataManager.makeSaveContents();
+            const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
+            if (globals) await rememberGlobalData();
+            if (this !== $gameSystem) return;
+            await StorageManager.saveObject(file, snapshot);
             return 0;
         });
     };
 
-    Game_System.prototype.loadGame = function(file) {
-        DataManager.executeSaveManagerLoad(file).then(() => DataManager.onSaveManagerLoadSuccess());
+    Game_System.prototype.loadGame = async function(file) {
+        await DataManager.executeSaveManagerLoad(file, this);
     };
 
 
@@ -318,14 +432,34 @@
     }
 
     function saveByCommand(params) {
-        const file = params["file"];
-        $gameSystem.saveGame(file);
+        waitForOperation(this, $gameSystem.saveGame(params["file"]));
     }
 
     function loadByCommand(params) {
-        const file = params["file"];
-        $gameSystem.loadGame(file);
+        waitForOperation(this, $gameSystem.loadGame(params["file"]));
     }
+
+    function waitForOperation(interpreter, operation) {
+        if (interpreter?.setWaitMode) {
+            waiting.add(interpreter);
+            interpreter.setWaitMode("phileasSaveManager");
+        }
+        operation.catch(error => {
+            console.error("Save Manager operation failed:", error);
+            SoundManager.playBuzzer();
+        }).finally(() => {
+            if (interpreter?.setWaitMode) waiting.delete(interpreter);
+        });
+    }
+
+    const Origin_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasSaveManager") {
+            if (waiting.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Origin_updateWaitMode.call(this);
+    };
 
 
 //-----------------------------------------------------------------------------
@@ -338,24 +472,76 @@
     }
 
     DataManager.saveManagerTryGetSavefileId = function(saveName) {
-        if (!saveName.startsWith("file")) {
-            return null;
-        }
-
-        const id = saveName.substring(4);
-
-        if (!isFinite(id)) {
-            return null;
-        }
-
-        return Number(id);
+        const match = /^file(0|[1-9]\d*)$/.exec(saveName);
+        const id = match ? Number(match[1]) : NaN;
+        return id < this.maxSavefiles() ? id : null;
     };
 
-    DataManager.executeSaveManagerLoad = function(saveName) {
-        return StorageManager.loadObject(saveName).then(contents => {
+    DataManager.phileasValidateSaveContents ??= function(contents) {
+        const types = {
+            system: Game_System, screen: Game_Screen, timer: Game_Timer, switches: Game_Switches,
+            variables: Game_Variables, selfSwitches: Game_SelfSwitches, actors: Game_Actors,
+            party: Game_Party, map: Game_Map, player: Game_Player
+        };
+        if (!Object.entries(types).every(([key, type]) => contents?.[key] instanceof type)) {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
+        }
+
+        const { actors, party, map, player, screen, switches, variables, selfSwitches } = contents;
+        if (!Array.isArray(actors._data) || !actors._data.every(actor => actor == null || actor instanceof Game_Actor) ||
+            !Array.isArray(party._actors) || !Array.isArray(map._events) ||
+            !map._events.every(event => event == null || event instanceof Game_Event) ||
+            !Array.isArray(map._commonEvents) || !Array.isArray(map._vehicles) ||
+            !(map._interpreter instanceof Game_Interpreter) ||
+            !(player._followers instanceof Game_Followers) || !Array.isArray(player._followers._data) ||
+            !Array.isArray(screen._pictures) || !Array.isArray(switches._data) || !Array.isArray(variables._data) ||
+            !selfSwitches._data || typeof selfSwitches._data !== "object") {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
+        }
+
+        if (Array.isArray($dataMapInfos)) {
+            const currentMapId = map.mapId();
+            const transferMapId = player.isTransferring() ? player.newMapId() : null;
+            if ((currentMapId !== 0 || transferMapId === null) && !$dataMapInfos[currentMapId] ||
+                transferMapId !== null && !$dataMapInfos[transferMapId]) {
+                throw new Error("The save refers to a map that does not exist in this game.");
+            }
+        }
+    };
+
+    DataManager.phileasRestoreSaveContents ??= function(contents) {
+        this.phileasValidateSaveContents(contents);
+        const previous = this.makeSaveContents();
+        const temporaryObjects = [$gameTemp, $gameMessage, $gameTroop];
+        try {
             this.createGameObjects();
             this.extractSaveContents(contents);
             this.correctDataErrors();
+        } catch (error) {
+            [$gameTemp, $gameMessage, $gameTroop] = temporaryObjects;
+            // Keep the live objects even if another plugin's extract hook throws.
+            ({
+                system: $gameSystem, screen: $gameScreen, timer: $gameTimer, switches: $gameSwitches,
+                variables: $gameVariables, selfSwitches: $gameSelfSwitches, actors: $gameActors,
+                party: $gameParty, map: $gameMap, player: $gamePlayer
+            } = previous);
+            try {
+                this.extractSaveContents(previous);
+            } catch (restoreError) {
+                console.error("Could not restore all plugin state after a failed load:", restoreError);
+            }
+            throw error;
+        }
+    };
+
+    DataManager.executeSaveManagerLoad = async function(saveName, system) {
+        assertSaveName(saveName);
+        return this.phileasQueueSaveOperation(async () => {
+            if (system && system !== $gameSystem) return;
+            const contents = await StorageManager.loadObject(saveName);
+            await rememberGlobalData();
+            this.phileasRestoreSaveContents(contents);
+            if (system) this.onSaveManagerLoadSuccess();
             return 0;
         });
     };
@@ -388,10 +574,7 @@
     Game_System.prototype.initialize = function() {
         Origin_Game_System_initialize.call(this);
         setDefaultSettings();
-
-        if (!$settings) {
-            this.restoreDefaultSettings();
-        }
+        this.restoreDefaultSettings();
     };
 
     Game_System.prototype.isAutosaveEnabled = function() {

@@ -8,10 +8,12 @@
 // 2024.January.21 Ver1.1.1 Added the disable command
 // 2024.January.29 Ver1.1.2 Common events are set via the common events menu
 // 2025.January.01 Ver1.2.0 Removed unused event listeners
+// 2026.December.14 Ver1.2.1 Declare RPG Maker MV as the target engine
+// 2026.December.14 Ver1.2.2 Clarify MIT distribution terms and make the credits request optional
 
 /*:
  * @target MV
- * @plugindesc v1.2.0 Assigns common events and switches to keyboard, gamepad, and mouse keys
+ * @plugindesc v1.2.2 Assigns common events and switches to keyboard, gamepad, and mouse keys
  * @author Phileas
  *
  * @param Common events
@@ -36,7 +38,7 @@
  * - Key name - string identifier of the button.
  * - Key number - numeric identifier of the button.
  *
- * Starting from version 1.1.0, blocking can be enabled in General Events. If it is enabled, then you can retriggered the event only after it completes execution.
+ * Since version 1.1.0, Common Events can block retriggering until they finish.
  *
  *
  * First, the plugin searches for the Key name in the standard dictionaries of the engine. If you haven't redefined them, then they look like this:
@@ -96,10 +98,13 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~CommonEvents:
@@ -152,8 +157,8 @@
  */
  
 /*:ru
- * @target MZ
- * @plugindesc v1.2.0 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
+ * @target MV
+ * @plugindesc v1.2.2 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *
  * @param Common events
@@ -239,10 +244,13 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~CommonEvents:ru

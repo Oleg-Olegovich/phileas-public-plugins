@@ -4,10 +4,12 @@
 // [Update History]
 // 2025.May.16 Ver1.0.0 First Release
 // 2025.July.30 Ver1.1.0 Added Playlist Features
+// 2026.December.13 Ver1.1.1 Resume the active playlist after battle and continue to the next track
+// 2026.December.14 Ver1.1.2 Stop looping sound effects and release the active playlist when leaving a game
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Extends music and sound control
+ * @plugindesc v1.1.2 Extends music and sound control
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -328,16 +330,18 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Расширяет управление музыкой и звуками
+ * @plugindesc v1.1.2 Расширяет управление музыкой и звуками
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -661,13 +665,13 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих
- * и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
- * 
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -699,7 +703,7 @@
         const volume = Number(params["volume"] || 100);
         const pitch = Number(params["pitch"] || 100);
         const pan = Number(params["pan"] || 0);
-        $gameSystem.playLoopingSe(name, volume, pitch, pan);
+        $gameSystem.playLoopingSeSafe(name, volume, pitch, pan);
     }
 
     function stopPlayingLoopingSeByCommand() {
@@ -760,21 +764,15 @@
 //-----------------------------------------------------------------------------
 // API
 
-    Game_System.prototype.playLoopingSe = function(name, volume = 100, pitch = 100, pan = 0) {
-            $gameSystem._loopingSE = {
-                name: name,
-                volume: volume,
-                pitch: pitch,
-                pan: pan,
-                isPlaying: true
-            };
+    let loopingSeBuffer;
+    let playlistBuffer;
 
-            AudioManager.playLoopSe({
-                name: $gameSystem._loopingSE.name,
-                volume: $gameSystem._loopingSE.volume,
-                pitch: $gameSystem._loopingSE.pitch,
-                pan: $gameSystem._loopingSE.pan
-            });
+    Game_System.prototype.playLoopingSe = function(name, volume = 100, pitch = 100, pan = 0) {
+        this.stopPlayingLoopingSe();
+        if (name) {
+            this._loopingSE = { name, volume, pitch, pan, isPlaying: true };
+            loopingSeBuffer = AudioManager.playLoopSe(this._loopingSE);
+        }
     };
 
     Game_System.prototype.playLoopingSeSafe = function(name, volume = 100, pitch = 100, pan = 0) {
@@ -784,9 +782,11 @@
     };
 
     Game_System.prototype.stopPlayingLoopingSe = function() {
-        if ($gameSystem._loopingSE) {
-            $gameSystem._loopingSE = null;
-            AudioManager.stopSe();
+        this._loopingSE = null;
+        if (loopingSeBuffer) {
+            AudioManager._seBuffers = AudioManager._seBuffers.filter(buffer => buffer !== loopingSeBuffer);
+            loopingSeBuffer.destroy();
+            loopingSeBuffer = null;
         }
     };
 
@@ -797,7 +797,7 @@
 
     Game_System.prototype.modifyBgs = function(value) {
         this._bgsModifier = this._targetBgsModifier = value;
-        AudioManager.updateBgsParameters(this._currentBgs);
+        AudioManager.updateBgsParameters(AudioManager._currentBgs);
     };
 
     Game_System.prototype.modifyBgmGradually = function(value, frames) {
@@ -811,7 +811,11 @@
     };
 
     Game_System.prototype.launchPlaylist = function(files, random, loop, volume, pitch, pan) {
-        $gameSystem.stopPlaylist();
+        this.stopPlaylist();
+        files = files.filter(Boolean);
+        if (files.length === 0) {
+            return;
+        }
 
         if (random) {
             shuffleArray(files);
@@ -827,17 +831,26 @@
             id: 0
         };
 
-        $gameSystem.launchPlaylistTrack();
+        this.launchPlaylistTrack();
     };
 
     Game_System.prototype.launchPlaylistFromDir = function(dir, random, loop, volume, pitch, pan) {
-        const files = Phileas_FileManager.getFilesInDirectory(dir);
-
-        for (let i = 0; i < files.length; ++i) {
-            files[i] = files[i].split('.').slice(0, -1).join('.');
+        const folder = dir.replace(/^audio\/bgm(?:\/|$)/, "").replace(/\/+$/, "");
+        const prefix = folder ? folder + "/" : "";
+        const extension = AudioManager.audioFileExt();
+        const encrypted = Utils.hasEncryptedAudio();
+        const extensions = encrypted ? [extension + "_"] : [extension];
+        if (encrypted && !Utils.isNwjs()) extensions.push(extension);
+        const tracks = new Set();
+        for (const file of Phileas_FileManager.getFilesInDirectory(dir)) {
+            const suffix = extensions.find(value => file.endsWith(value));
+            if (suffix) tracks.add(prefix + file.slice(0, -suffix.length));
         }
+        const files = [...tracks];
 
-        $gameSystem.launchPlaylist(files, random, loop, volume, pitch, pan);
+        if (files.length > 0) {
+            this.launchPlaylist(files, random, loop, volume, pitch, pan);
+        }
     };
 
     Game_System.prototype.stopPlaylist = function() {
@@ -845,13 +858,11 @@
             return;
         }
 
-        AudioManager.stopBgm();
-
-        if (this._playlist.timeout) {
-            clearTimeout(this._playlist.timeout);
-        }
-
         this._playlist = null;
+        if (playlistBuffer && AudioManager._bgmBuffer === playlistBuffer) {
+            AudioManager.stopBgm();
+        }
+        playlistBuffer = null;
     };
 
 //-----------------------------------------------------------------------------
@@ -869,35 +880,36 @@
     }
 
     function shuffleArray(arr) {
-        for (let i = 0; i < arr.length; ++i) {
-            const j = getRandomInt(arr.length);
-            [arr[0], arr[j]] = [arr[j], arr[0]];
+        for (let i = arr.length - 1; i > 0; --i) {
+            const j = getRandomInt(i + 1);
+            [arr[i], arr[j]] = [arr[j], arr[i]];
         }
     }
 
     AudioManager.updateBgmParameters = function(bgm) {
-        this.updateBufferParameters(this._bgmBuffer, this._bgmVolume * $gameSystem._bgmModifier, bgm);
+        this.updateBufferParameters(this._bgmBuffer, this._bgmVolume * ($gameSystem?._bgmModifier ?? 1), bgm);
     };
 
     AudioManager.updateBgsParameters = function(bgs) {
-        this.updateBufferParameters(this._bgsBuffer, this._bgsVolume * $gameSystem._bgsModifier, bgs);
+        this.updateBufferParameters(this._bgsBuffer, this._bgsVolume * ($gameSystem?._bgsModifier ?? 1), bgs);
     };
 
     AudioManager.playLoopSe = function(se) {
         if (se.name) {
-            // [Note] Do not play the same sound in the same frame.
-            const latestBuffers = this._seBuffers.filter(
-                buffer => buffer.frameCount === Graphics.frameCount
-            );
-            if (latestBuffers.find(buffer => buffer.name === se.name)) {
-                return;
-            }
             const buffer = this.createBuffer("se/", se.name);
             this.updateSeParameters(buffer, se);
             buffer.play(true);
             this._seBuffers.push(buffer);
             this.cleanupSe();
+            return buffer;
         }
+    };
+
+    const Origin_AudioManager_stopSe = AudioManager.stopSe;
+    AudioManager.stopSe = function() {
+        Origin_AudioManager_stopSe.call(this);
+        loopingSeBuffer = null;
+        if ($gameSystem) $gameSystem._loopingSE = null;
     };
 
     Game_System.prototype.update = function() {
@@ -913,76 +925,146 @@
     };
 
     Game_System.prototype.isLoopingSePlaying = function() {
-        return $gameSystem._loopingSE && $gameSystem._loopingSE.isPlaying;
+        return !!(this._loopingSE?.isPlaying && (!loopingSeBuffer || loopingSeBuffer.isPlaying()));
     };
 
-    Game_System.prototype.launchPlaylistTrack = function() {
-        if (!this._playlist || this._playlist.id >= this._playlist.files.length) {
+    Game_System.prototype.launchPlaylistTrack = function(position = 0) {
+        const playlist = this._playlist;
+        if (this !== $gameSystem || !playlist?.files?.length) {
             return;
         }
 
-        const fileName = this._playlist.files[this._playlist.id];
-        const bgm = {
-            name: fileName,
-            volume: this._playlist.volume,
-            pitch: this._playlist.pitch,
-            pan: this._playlist.pan,
-            loop: false
-        };
-
-        ++this._playlist.id;
-
-        if (this._playlist.id === this._playlist.files.length) {
-            if (!this._playlist.loop) {
-                $gameSystem.stopPlaylist();
+        if (playlist.id >= playlist.files.length) {
+            if (!playlist.loop) {
+                this.stopPlaylist();
                 return;
             }
 
-            
-            this._playlist.id = 0;
-
-            if (this._playlist.random) {
-                shuffleArray(this._playlist.files);
+            playlist.id = 0;
+            if (playlist.random) {
+                shuffleArray(playlist.files);
             }
         }
 
+        const fileName = playlist.files[playlist.id++];
+        const bgm = {
+            name: fileName,
+            volume: playlist.volume,
+            pitch: playlist.pitch,
+            pan: playlist.pan
+        };
+
+        AudioManager.stopBgm();
         const buffer = AudioManager.createBuffer("bgm/", fileName);
-        buffer.addLoadListener(() => {
-            if (buffer._totalTime) {
-                const duration = buffer._totalTime;
-                AudioManager.playBgm(bgm);
-                this._playlist.timeout = setTimeout(() => {
-                    $gameSystem.launchPlaylistTrack();
-                }, Math.floor(duration * 1000));
-            } else {
-                console.warn("Couldn't determine audiofile length:", fileName);
-            }
-        });
+        playlistBuffer = AudioManager._bgmBuffer = buffer;
+        const play = buffer.play;
+        // The engine resumes BGM with looping enabled after a music effect.
+        buffer.play = function(_loop, offset) {
+            return play.call(this, false, offset);
+        };
+        const onStop = () => {
+            queueMicrotask(() => {
+                if (this !== $gameSystem || this._playlist !== playlist || AudioManager._bgmBuffer !== buffer) {
+                    return;
+                }
+                if (AudioManager._meBuffer || buffer.isPlaying()) {
+                    buffer.addStopListener(onStop);
+                } else {
+                    this.launchPlaylistTrack();
+                }
+            });
+        };
+        buffer.addStopListener(onStop);
+        AudioManager.updateBgmParameters(bgm);
+        AudioManager.updateCurrentBgm(bgm, position);
+        if (!AudioManager._meBuffer) {
+            buffer.play(false, position);
+        }
+    };
+
+    const savedPlaylistTracks = new WeakMap();
+    const Origin_AudioManager_saveBgm = AudioManager.saveBgm;
+    AudioManager.saveBgm = function() {
+        const bgm = Origin_AudioManager_saveBgm.call(this);
+        const playlist = $gameSystem?._playlist;
+        if (playlist && playlistBuffer && this._bgmBuffer === playlistBuffer) {
+            savedPlaylistTracks.set(bgm, { playlist, track: playlist.id - 1 });
+        }
+        return bgm;
+    };
+
+    const Origin_AudioManager_replayBgm = AudioManager.replayBgm;
+    AudioManager.replayBgm = function(bgm) {
+        const saved = savedPlaylistTracks.get(bgm);
+        if (!saved || saved.playlist !== $gameSystem?._playlist || saved.playlist.id !== saved.track + 1 ||
+            (this._bgmBuffer === playlistBuffer && this.isCurrentBgm(bgm))) {
+            return Origin_AudioManager_replayBgm.call(this, bgm);
+        }
+
+        saved.playlist.id = saved.track;
+        $gameSystem.launchPlaylistTrack(bgm.pos || 0);
+        this.fadeInBgm(this._replayFadeTime);
+    };
+
+    const Origin_Scene_Map_stopAudioOnBattleStart = Scene_Map.prototype.stopAudioOnBattleStart;
+    Scene_Map.prototype.stopAudioOnBattleStart = function() {
+        Origin_Scene_Map_stopAudioOnBattleStart.call(this);
+        // MZ keeps the buffer when battle BGM has the same name. The battle
+        // needs its own looping buffer while the playlist keeps its place.
+        if (playlistBuffer && AudioManager._bgmBuffer === playlistBuffer) {
+            AudioManager.stopBgm();
+        }
     };
 
 //-----------------------------------------------------------------------------
 // Modified code
 
+    function initModifiers(system) {
+        system._bgmModifier ??= 1;
+        system._targetBgmModifier ??= system._bgmModifier;
+        system._bgmModifierStep ??= 0;
+        system._bgsModifier ??= 1;
+        system._targetBgsModifier ??= system._bgsModifier;
+        system._bgsModifierStep ??= 0;
+    }
+
     const Origin_Game_System_initialize = Game_System.prototype.initialize;
     Game_System.prototype.initialize = function() {
         Origin_Game_System_initialize.call(this);
+        initModifiers(this);
+    };
 
-        this._bgmModifier = 1;
-        this._targetBgmModifier = 1;
-        this._bgmModifierStep = 0;
-        this._bgsModifier = 1;
-        this._targetBgsModifier = 1;
-        this._bgsModifierStep = 0;
+    const Origin_Scene_Title_playTitleMusic = Scene_Title.prototype.playTitleMusic;
+    Scene_Title.prototype.playTitleMusic = function() {
+        $gameSystem?.stopPlayingLoopingSe();
+        $gameSystem?.stopPlaylist();
+        Origin_Scene_Title_playTitleMusic.call(this);
+    };
+
+    const Origin_DataManager_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        $gameSystem?.stopPlayingLoopingSe();
+        $gameSystem?.stopPlaylist();
+        Origin_DataManager_setupNewGame.call(this);
     };
 
     const Origin_Game_System_onAfterLoad = Game_System.prototype.onAfterLoad;
     Game_System.prototype.onAfterLoad = function() {
+        initModifiers(this);
+        const savedSe = this._loopingSE;
+        const savedBgm = this._bgmOnSave;
+        const playlist = this._playlist;
+        this.stopPlayingLoopingSe();
         Origin_Game_System_onAfterLoad.call(this);
-        
-        if ($gameSystem.isLoopingSePlaying()) {
-            this.playLoopingSe($gameSystem._loopingSE.name);
-        } else {
-            this.stopPlayingLoopingSe();
+        if (savedSe?.isPlaying) {
+            this.playLoopingSe(savedSe.name, savedSe.volume, savedSe.pitch, savedSe.pan);
+        }
+        if (savedBgm?.name && playlist?.files?.[playlist.id - 1] === savedBgm.name) {
+            delete playlist.timeout;
+            playlist.id--;
+            this.launchPlaylistTrack(savedBgm.pos || 0);
+        } else if (playlist) {
+            this._playlist = null;
         }
     };
 

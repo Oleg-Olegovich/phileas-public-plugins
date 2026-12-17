@@ -3,10 +3,12 @@
 //=============================================================================
 // [Update History]
 // 2025.February.04 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Queue picture common events in order and load saves made without the plugin
+// 2026.December.14 Ver1.0.2 Clarify MIT distribution terms and make the credits request optional
 
 /*:
  * @target MV
- * @plugindesc v1.0.0 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.0.2 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas
  *
  * @help
@@ -69,16 +71,18 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.0 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.0.2 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas
  * 
  * @help
@@ -142,11 +146,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 "use strict";
@@ -308,8 +314,9 @@ Phileas_PointerPictureTrigger.tryAct = function(act, pictureId, sprite) {
             pictureId);
     }
     
-    if (act.commonEventId != undefined) {
-        $gameTemp.reserveCommonEvent(act.commonEventId);
+    if (act.commonEventId > 0 && $dataCommonEvents[act.commonEventId]) {
+        const queue = $gameTemp._phileasPictureCommonEvents || ($gameTemp._phileasPictureCommonEvents = []);
+        queue.push(act.commonEventId);
     }
 
     if (act.runScript != undefined) {
@@ -399,7 +406,16 @@ DataManager.extractSaveContents = function(contents) {
     Phileas_PointerPictureTrigger.isPluginEnabled = contents.phileasIsPointerPictureTriggerEnabled == undefined
         ? true
         : contents.phileasIsPointerPictureTriggerEnabled;
-    Phileas_PointerPictureTrigger.globalPictureTrigger = contents.globalPhileasPictureTrigger;
+    Phileas_PointerPictureTrigger.globalPictureTrigger = contents.globalPhileasPictureTrigger || {};
+};
+
+const Origin_setupReservedCommonEvent = Game_Interpreter.prototype.setupReservedCommonEvent;
+Game_Interpreter.prototype.setupReservedCommonEvent = function() {
+    const queue = $gameTemp._phileasPictureCommonEvents;
+    if (queue && queue.length && !$gameTemp.isCommonEventReserved()) {
+        $gameTemp.reserveCommonEvent(queue.shift());
+    }
+    return Origin_setupReservedCommonEvent.call(this);
 };
 
 const Origin_TouchInput_clear = TouchInput.clear;

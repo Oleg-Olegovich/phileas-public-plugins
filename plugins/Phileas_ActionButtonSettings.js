@@ -3,10 +3,12 @@
 //=============================================================================
 // [Update History]
 // 2024.August.17 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Restore the default fast-forward mode for new games and old saves
+// 2026.December.14 Ver1.0.2 Document compatibility with Options Manager and Skipping Messages in either plugin order
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Customization of action (OK) button features
+ * @plugindesc v1.0.2 Customization of action (OK) button features
  * @author Phileas
  *
  * @command disableFastForward
@@ -29,10 +31,9 @@
  * 
  * Use the plugin commands!
  * 
- * The plugin is compatible with Phileas' Skipping Messages:
+ * The plugin is compatible with Phileas' Skipping Messages 1.4.4 or later:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SkippingMessages.js
- * If you are using the Phileas' Options Manager plugin,
- * then place Phileas' Action Button Settings above in the plugins menu:
+ * Options Manager 1.5.12 or later is compatible in either plugin order:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_OptionsManager.js
  * 
  * You can always write to the author if you need other features or even plugins.
@@ -44,16 +45,18 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Кастомизация функций кнопки действия (OK)
+ * @plugindesc v1.0.2 Кастомизация функций кнопки действия (OK)
  * @author Phileas
  *
  * @command disableFastForward
@@ -77,10 +80,9 @@
  * 
  * Используйте команды плагина!
  * 
- * Плагин совместим с Phileas' Skipping Messages:
+ * Плагин совместим с Phileas' Skipping Messages версии 1.4.4 и новее:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_SkippingMessages.js
- * Если вы используете плагин Phileas' Options Manager, 
- * то в меню плагинов расположите Phileas' Action Button Settings выше:
+ * Options Manager версии 1.5.12 и новее можно подключать в любом порядке:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_OptionsManager.js
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
@@ -92,11 +94,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -142,7 +146,13 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        fastForwardMode = contents.phileasFastForwardMode;
+        fastForwardMode = contents.phileasFastForwardMode ?? 0;
+    };
+
+    const Origin_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        Origin_setupNewGame.call(this);
+        enableFastForward();
     };
 
     const Origin_Scene_Map_isFastWorward = Scene_Map.prototype.isFastForward;

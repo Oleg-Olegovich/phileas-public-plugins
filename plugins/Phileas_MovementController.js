@@ -5,10 +5,11 @@
 // 2024.May.30 Ver1.0.0 First Release
 // 2024.May.30 Ver1.0.1 Fixed switch parameters
 // 2024.August.07 Ver1.0.2 Diagonal movement compatibility
+// 2026.December.13 Ver1.0.3 Invert only the player movement direction
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Controls the movement of the player and events
+ * @plugindesc v1.0.3 Controls the movement of the player and events
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -81,16 +82,18 @@
  * Even with the switch on, you can specify a route through the event command.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Контроль движения игрока и событий
+ * @plugindesc v1.0.3 Контроль движения игрока и событий
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -164,11 +167,13 @@
  *
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -211,57 +216,8 @@
         verticalInversion = params["verticalInversion"] == "true";
     }
 
-    function inverseDir4() {
-        if (horizontalInversion) {
-            if (Input._dir4 == 4) {
-                Input._dir4 = 6;
-            } else if (Input._dir4 == 6) {
-                Input._dir4 = 4;
-            }
-        }
-        
-        if (verticalInversion) {
-            if (Input._dir4 == 8) {
-                Input._dir4 = 2;
-            } else if (Input._dir4 == 2) {
-                Input._dir4 = 8;
-            }
-        }
-    }
-
-    function inverseDir8() {
-        if (horizontalInversion) {
-            if (Input._dir8 == 4) {
-                Input._dir8 = 6;
-            } else if (Input._dir8 == 6) {
-                Input._dir8 = 4;
-            } else if (Input._dir8 == 1) {
-                Input._dir8 = 3;
-            } else if (Input._dir8 == 3) {
-                Input._dir8 = 1;
-            } else if (Input._dir8 == 7) {
-                Input._dir8 = 9;
-            } else if (Input._dir8 == 9) {
-                Input._dir8 = 7;
-            }
-        }
-        
-        if (verticalInversion) {
-            if (Input._dir8 == 8) {
-                Input._dir8 = 2;
-            } else if (Input._dir8 == 2) {
-                Input._dir8 = 8;
-            } else if (Input._dir8 == 7) {
-                Input._dir8 = 1;
-            } else if (Input._dir8 == 1) {
-                Input._dir8 = 7;
-            } else if (Input._dir8 == 9) {
-                Input._dir8 = 3;
-            } else if (Input._dir8 == 3) {
-                Input._dir8 = 9;
-            }
-        }
-    }
+    const horizontalDirections = [0, 3, 2, 1, 6, 5, 4, 9, 8, 7];
+    const verticalDirections = [0, 7, 8, 9, 4, 5, 6, 1, 2, 3];
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
@@ -290,12 +246,18 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            stopPlayer = contents.phileasStopPlayer || false;
-            stopEvents = contents.phileasStopEvents || false;
-            horizontalInversion = contents.phileasHorizontalInversion || false;
-            verticalInversion = contents.phileasVerticalInversion || false;
-        }
+        stopPlayer = saveState && (contents.phileasStopPlayer ?? false);
+        stopEvents = saveState && (contents.phileasStopEvents ?? false);
+        horizontalInversion = saveState && (contents.phileasHorizontalInversion ?? false);
+        verticalInversion = saveState && (contents.phileasVerticalInversion ?? false);
+    };
+
+    const Origin_getInputDirection = Game_Player.prototype.getInputDirection;
+    Game_Player.prototype.getInputDirection = function() {
+        let direction = Origin_getInputDirection.call(this);
+        if (horizontalInversion) direction = horizontalDirections[direction] ?? direction;
+        if (verticalInversion) direction = verticalDirections[direction] ?? direction;
+        return direction;
     };
 
     const Origin_moveByInput = Game_Player.prototype.moveByInput;
@@ -304,9 +266,6 @@
             return;
         }
 
-        inverseDir4();
-        inverseDir8();
-        
         Origin_moveByInput.call(this);
     };
 

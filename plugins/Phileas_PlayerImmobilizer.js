@@ -6,10 +6,11 @@
 // 2023.June.25 Ver1.1.0 Added plugin command
 // 2023.June.30 Ver1.1.1 Fixed plugin command bug
 // 2023.August.13 Ver1.2.0 Added save state parameter. The movement state is reset when a new game starts.
+// 2026.December.14 Ver1.2.1 Restore the configured movement state when loading a save
 
 /*:
  * @target MZ
- * @plugindesc v1.2.0 Prohibit the player's movement
+ * @plugindesc v1.2.1 Prohibit the player's movement
  * @author Phileas
  *
  * @param Movement switch
@@ -47,16 +48,18 @@
  * The plugin only blocks movement through input. Even with the switch on, you can specify a route via the events command.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.0 Запретить движение чаракта игрока
+ * @plugindesc v1.2.1 Блокирует движение персонажа игрока
  * @author Phileas
  *
  * @param Movement switch
@@ -83,7 +86,7 @@
  *
  * 
  * @help
- * Позволяет запретить движение чаракта игрока.
+ * Позволяет запретить движение персонажа игрока.
  * Пример использования: мини-игра, в которой используются стрелки или указатель, во время которой персонаж игрока не должен двигаться.
  * Плагин блокирует только движение через ввод. Даже при включённом переключателе вы можете указать маршрут через команду события.
  *
@@ -95,11 +98,13 @@
  *
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -138,9 +143,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            stopPlayer = contents.phileasStopPlayer || false;
-        }
+        stopPlayer = saveState && (contents.phileasStopPlayer ?? false);
     };
 
     const Origin_move = Game_Player.prototype.moveByInput;

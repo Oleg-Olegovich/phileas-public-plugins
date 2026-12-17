@@ -6,10 +6,11 @@
 // 2024.December.31 Ver1.1.0
 // 2025.January.01 Ver1.1.1
 // 2025.February.27 Ver1.1.2 Fixed disabling
+// 2026.December.14 Ver1.1.3 Clarify MIT distribution terms and make the credits request optional
 
 /*:
  * @target MV
- * @plugindesc v.1.1.2
+ * @plugindesc v1.1.3
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -44,15 +45,18 @@
  * Boosty: https://boosty.to/phileas
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MV
- * @plugindesc v.1.1.2
+ * @plugindesc v1.1.3
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -87,10 +91,13 @@
  * Boosty: https://boosty.to/phileas
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (() => {

@@ -14,10 +14,12 @@
 // 2025.January.07 Ver1.3.0 Alternative commands with parameters
 // 2025.January.08 Ver1.3.1 Fixed center picture rendering
 // 2025.April.06 Ver1.4.0 Added font family tag
+// 2026.December.14 Ver1.4.1 Keep event notes intact and restore label settings across saves
+// 2026.December.17 Ver1.4.2 Keep original and previously overridden label tags across maps and saves, and fix image chooser directories
 
 /*:
  * @target MZ
- * @plugindesc v1.4.0 Labels above map events
+ * @plugindesc v1.4.2 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -109,7 +111,7 @@
  * @arg eventId
  * @text Event ID
  * @type number
- * @desc Input a event ID (it is a positive number).
+ * @desc Enter an event ID (it is a positive number).
  * @default 1
  * @arg text
  * @text Tags
@@ -133,7 +135,7 @@
  * @arg eventId
  * @text Event ID
  * @type number
- * @desc Input a event ID (it is a positive number).
+ * @desc Enter an event ID (it is a positive number).
  * @default 1
  * 
  * @arg LabelText
@@ -174,7 +176,7 @@
  * @arg LabelImage
  * @text Image
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Image position
@@ -225,7 +227,7 @@
  * @arg LabelImage
  * @text Image
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Image position
@@ -294,16 +296,18 @@
  * 8) Hide the player label - hides the player label.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*:ru
  * @target MZ
- * @plugindesc v1.4.0 Надписи над событиями карты
+ * @plugindesc v1.4.2 Надписи над событиями карты
  * @author Phileas
  *
  * @param Draw by default
@@ -470,7 +474,7 @@
  * @arg LabelImage
  * @text Картинка
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Позиция картинки
@@ -521,7 +525,7 @@
  * @arg LabelImage
  * @text Картинка
  * @type file
- * @dir dir img/pictures
+ * @dir img/pictures/
  * 
  * @arg LabelImagePosition
  * @text Позиция картинки
@@ -535,15 +539,6 @@
  * @arg LabelOnlyOnHover
  * @text Только при наведении
  * @type boolean
- * 
- *
- * @command showPlayerLabel
- * @text Show the player label
- * @desc Displays the player label. If the invisible player label is hidden, then you will not see the label.
- *
- * @command hidePlayerLabel
- * @text Hide the player label
- * @desc Hides the player label.
  * 
  *
  * @command showPlayerLabel
@@ -599,11 +594,13 @@
  * 8) Скрыть надпись игрока
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -633,7 +630,7 @@
     PhileasEventLabelSettings.defaultCheckDirection = (parameters["Default check direction"] || "false") == "true";
     PhileasEventLabelSettings.minWidth = parameters["Minimum width"] || 130;
     PhileasEventLabelSettings.defaultPlayerLabel = parameters["Default player label"] || "";
-    PhileasEventLabelSettings.hideInvisibleCharacterLabel = (parameters["Hide the invisible character label"] || "true") == "true";
+    PhileasEventLabelSettings.defaultHideInvisibleCharacterLabel = (parameters["Hide the invisible character label"] || "true") == "true";
     PhileasEventLabelSettings.defaultOnlyOnHover = parameters["defaultOnlyOnHover"] == "true";
     PhileasEventLabelSettings.defaultPicturePosition = parameters["defaultPicturePosition"];
     PhileasEventLabelSettings.tags = ["LabelText", "LabelFontFamily", "LabelFontSize", "LabelLineSpacing", "LabelXOffset", "LabelYOffset", "LabelDistance", "LabelCheckDirection", "LabelHideInvisible", "LabelImage", "LabelImagePosition", "LabelOnlyOnHover"];
@@ -671,7 +668,7 @@
     Window_PhileasEventLabel.prototype = Object.create(Window_Base.prototype);
     Window_PhileasEventLabel.prototype.constructor = Window_PhileasEventLabel;
 
-    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible) {
+    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible, note = eventObject.note) {
         this.eventObject = eventObject;
         this.isPlayer = this.eventObject instanceof Game_Player;
         this.isVisible = isVisible;
@@ -681,7 +678,7 @@
         Window_Base.prototype.initialize.call(this, new Rectangle(0, 0, width, this.fittingHeight(1) + 10));
         this.opacity = this.contentsOpacity = 0;
         this.visible = false;
-        this.setPhileasLabelData(eventObject.note);
+        this.setPhileasLabelData(note);
         this.drawPhileasLabel();
         SceneManager._scene._spriteset.addChild(this);
     };
@@ -709,7 +706,27 @@
         return meta;
     };
 
+    function getLabelOverrides(text) {
+        if (typeof text === "string" && !text.trim()) return { LabelText: "", LabelImage: "" };
+        return getMeta(text);
+    }
+
+    function mergeLabelOverrides(previous, text) {
+        const meta = { ...getLabelOverrides(previous), ...getLabelOverrides(text) };
+        return PhileasEventLabelSettings.tags.filter(tag => meta[tag] !== undefined)
+            .map(tag => meta[tag] === true ? `<${tag}>` : `<${tag}:${meta[tag]}>`).join("");
+    }
+
+    function labelNote(note, overrides) {
+        return overrides === "" ? note + "<LabelText:><LabelImage:>" : note + (overrides ?? "");
+    }
+
     Window_PhileasEventLabel.prototype.setPhileasLabelData = function(data) {
+        if (typeof data === "string" && data.trim() === "") {
+            this.phileasEventLabelData.LabelText = "";
+            this.phileasEventLabelData.LabelImage = "";
+        }
+
         let meta = getMeta(data);
         if (meta == undefined) {
             return;
@@ -906,9 +923,14 @@
             return;
         }
 
-        this.phileasLabelBitmap = ImageManager.loadPicture(this.phileasEventLabelData.LabelImage);
-        this.phileasLabelBitmap.addLoadListener(() => {
-            const bt = this.phileasLabelBitmap.baseTexture;
+        const bitmap = ImageManager.loadPicture(this.phileasEventLabelData.LabelImage);
+        this.phileasLabelBitmap = bitmap;
+        bitmap.addLoadListener(() => {
+            if (this.phileasLabelBitmap !== bitmap) {
+                return;
+            }
+
+            const bt = bitmap.baseTexture;
             this.imageWidth = bt.width + this.itemPadding() * 6;
             this.imageHeight = bt.height;
             this.drawPhileasLabel2();
@@ -930,9 +952,7 @@
 
         for (var i = 0; i < events.length; ++i) {
             if (events[i]._character instanceof Game_Player) {
-                $gamePlayer.note = playerLabelText != null
-                    ? playerLabelText
-                    : PhileasEventLabelSettings.defaultPlayerLabel;
+                $gamePlayer.note = labelNote(PhileasEventLabelSettings.defaultPlayerLabel, playerLabelText);
                 playerLabelWindow = new Window_PhileasEventLabel($gamePlayer, true, events[i].visible);
                 events[i].phileasEventLabelWindow = playerLabelWindow;
                 continue;
@@ -944,13 +964,11 @@
 
             let e = events[i]._character.event();
 
-            if (commandEventLabels[$gameMap._mapId] != undefined && commandEventLabels[$gameMap._mapId][e.id] != null) {
-                e.note = commandEventLabels[$gameMap._mapId][e.id];
-                e.meta = getMeta(e.note);
-            }
+            const note = labelNote(e.note, commandEventLabels[$gameMap._mapId]?.[e.id]);
+            const meta = getMeta(note);
 
-            if (e.meta.LabelText != undefined || e.meta.LabelImage != undefined) {
-                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible);
+            if (meta.LabelText != undefined || meta.LabelImage != undefined) {
+                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible, note);
                 SceneManager._scene.phileasLabelWindows[e.id] = label;
                 events[i].phileasEventLabelWindow = label;
             }
@@ -1009,6 +1027,9 @@
             return;
         }
 
+        const event = $gameMap.event(eventId);
+        if (!event) return;
+
         if (text == undefined) {
             text = "";
         }
@@ -1016,14 +1037,16 @@
         if (commandEventLabels[$gameMap._mapId] == undefined) {
             commandEventLabels[$gameMap._mapId] = {};
         }
-        commandEventLabels[$gameMap._mapId][eventId] = text;
+        const labels = commandEventLabels[$gameMap._mapId];
+        const merged = mergeLabelOverrides(labels[eventId], text);
+        labels[eventId] = merged || undefined;
 
         let label = undefined;
         if (eventId in scene.phileasLabelWindows) {
             label = scene.phileasLabelWindows[eventId];
         }
         else {
-            label = new Window_PhileasEventLabel($gameMap.event(eventId).event(), PhileasEventLabelSettings.drawByDefault);
+            label = new Window_PhileasEventLabel(event.event(), PhileasEventLabelSettings.drawByDefault);
             scene.phileasLabelWindows[eventId] = label;
             let sprites = scene._spriteset._characterSprites;
             for (let i = 0; i < sprites.length; ++i) {
@@ -1044,9 +1067,9 @@
             text = "";
         }
 
-        playerLabelText = text;
-        playerLabelWindow.setPhileasLabelData(text);
-        playerLabelWindow.drawPhileasLabel();
+        playerLabelText = mergeLabelOverrides(playerLabelText, text) || null;
+        playerLabelWindow?.setPhileasLabelData(text);
+        playerLabelWindow?.drawPhileasLabel();
     }
 
     function setPhileasEventLabelText(params) {
@@ -1076,12 +1099,13 @@
                 continue;
             }
 
-            if (value == "true") {
+            const isFlag = tag === "LabelCheckDirection" || tag === "LabelHideInvisible" || tag === "LabelOnlyOnHover";
+            if (isFlag && String(value) === "true") {
                 text.push(`<${tag}:yes>`);
                 continue;
             }
 
-            if (value == "false") {
+            if (isFlag && String(value) === "false") {
                 text.push(`<${tag}:no>`);
                 continue;
             }
@@ -1153,7 +1177,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        playerLabelText = contents.phileasPlayerLabelText || null;
+        playerLabelText = contents.phileasPlayerLabelText ?? null;
         commandEventLabels = contents.phileasCommandEventLabels || {};
     };
 

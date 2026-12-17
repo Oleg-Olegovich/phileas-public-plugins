@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2023.August.9 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Keep the window aliases local and translate the coordinate labels
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Allows you to set custom name input window sizes and coordinates.
+ * @plugindesc v1.0.1 Allows you to set custom name input window sizes and coordinates.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -47,16 +48,18 @@
  * If the value of the parameter is less than 1, then the default value is set.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Позволяет задать пользовательские размеры и координаты окна ввода имени.
+ * @plugindesc v1.0.1 Позволяет задать пользовательские размеры и координаты окна ввода имени.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -80,13 +83,13 @@
  * @default 0
  *
  * @param windowX
- * @text X coordinate
+ * @text Координата X
  * @desc X-координата верхнего левого угла окна
  * @type number
  * @default 0
  *
  * @param windowY
- * @text Y coordinate
+ * @text Координата Y
  * @desc Y-координата верхнего левого угла окна
  * @type number
  * @default 0
@@ -97,11 +100,13 @@
  * Если значение параметра меньше 1, устанавливается стандартное значение.
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -126,7 +131,7 @@
         return plaginValue;
     }
 
-    Origin_editWindowRect = Scene_Name.prototype.editWindowRect;
+    const Origin_editWindowRect = Scene_Name.prototype.editWindowRect;
     Scene_Name.prototype.editWindowRect = function() {
         var rect = Origin_editWindowRect.call(this);
         rect.width = calculateSize(rect.width, nameWindowWidth);
@@ -136,7 +141,7 @@
         return rect;
     };
 
-    Origin_inputWindowRect = Scene_Name.prototype.inputWindowRect;
+    const Origin_inputWindowRect = Scene_Name.prototype.inputWindowRect;
     Scene_Name.prototype.inputWindowRect = function() {
         var rect = Origin_inputWindowRect.call(this);
         rect.width = calculateSize(rect.width, inputWindowWidth);

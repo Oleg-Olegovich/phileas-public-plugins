@@ -10,10 +10,11 @@
 // 2025.January.01 Ver1.2.0 Removed unused event listeners
 // 2025.January.01 Ver1.2.1 Added cache cleanup when starting a new game
 // 2025.August.13 Ver1.2.2 Fixed gamepad handling
+// 2026.December.13 Ver1.2.3 Suspend game shortcuts while the text input scene is active
 
 /*:
  * @target MZ
- * @plugindesc v1.2.2 Assigns common events and switches to keyboard, gamepad, and mouse keys
+ * @plugindesc v1.2.3 Assigns common events and switches to keyboard, gamepad, and mouse keys
  * @author Phileas
  *
  * @param Common events
@@ -41,7 +42,7 @@
  * - Key name - string identifier of the button.
  * - Key number - numeric identifier of the button.
  *
- * Starting from version 1.1.0, blocking can be enabled in General Events. If it is enabled, then you can retriggered the event only after it completes execution.
+ * Since version 1.1.0, Common Events can block retriggering until they finish.
  *
  * The plugin provides one command:
  * - Controller - allows to enable and disable hotkeys.
@@ -91,7 +92,7 @@
  *
  * If the plugin has not found the Key name, then it takes the value of Key number.
  *
- * If a keyboard, gamepad, or mouse was pressed during the game, the plugin checks whether a general event or switch is assigned to the key. 
+ * When the player presses a keyboard, gamepad, or mouse button, the plugin checks for an assigned common event or switch.
  * If a general event is assigned, it is executed. It is not recommended to specify a parallel or automatic event. If a switch is assigned, its value is reversed.
  *
  * You can always write to the author if you need other features or even plugins.
@@ -103,10 +104,13 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~CommonEvents:
@@ -160,7 +164,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.2.2 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
+ * @plugindesc v1.2.3 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *
  * @param Common events
@@ -251,10 +255,13 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~CommonEvents:ru
@@ -327,14 +334,13 @@
     var parameters = PluginManager.parameters("Phileas_GameHotKeys");
     var commonEventHotKeys = parsePluginParam(parameters["Common events"]);
     var switchHotKeys = parsePluginParam(parameters["Switches"]);
-    var cehkKeyboard = undefined;
-    var cehkGamepad = undefined;
-    var cehkMouse = undefined;
-    var shkKeyboard = undefined;
-    var shkGamepad = undefined;
-    var shkMouse = undefined;
+    var cehkKeyboard = {};
+    var cehkGamepad = {};
+    var cehkMouse = {};
+    var shkKeyboard = {};
+    var shkGamepad = {};
+    var shkMouse = {};
     
-    var blockedEvents = new Set();
     var disableHotKeys = false;
 
     PluginManager.registerCommand("Phileas_GameHotKeys", "setHotKeysState", setHotKeysStateByCommand);
@@ -342,11 +348,7 @@
 //-----------------------------------------------------------------------------
 // MY CODE
     function parsePluginParam(data) {
-        if (data == undefined) {
-            return undefined;
-        }
-        
-        let arr = JSON.parse(data);
+        let arr = JSON.parse(data || "[]");
         for (let i = 0; i < arr.length; ++i) {
             arr[i] = JSON.parse(arr[i]);
         }
@@ -386,8 +388,11 @@
         for (let i = 0; i < commonEventHotKeys.length; ++i) {
             if (commonEventHotKeys[i]["Block"] == "true") {
                 let id = Number(commonEventHotKeys[i]["Common event"]);
-                $dataCommonEvents[id].list.phileasGameHotKeysBlock = true;
-                $dataCommonEvents[id].list.phileasEventId = id;
+                const list = $dataCommonEvents[id]?.list;
+                if (list) {
+                    list.phileasGameHotKeysBlock = true;
+                    list.phileasEventId = id;
+                }
             }
         }
     }
@@ -399,31 +404,52 @@
         setHotKeysDictionaries(switchHotKeys, shkKeyboard, shkGamepad, shkMouse, "Switch");
     }
     
-    function triggerPhileasCommonEvent(id) {
-        if (id == undefined || $dataCommonEvents[id] == undefined) {
-            return;
-        }
-        
-        if ($dataCommonEvents[id].list.phileasGameHotKeysBlock === true) {
-            if (blockedEvents.has(id)) {
-                return;
+    function isCommonEventRunning(id, list) {
+        const roots = [
+            $gameMap?._interpreter, $gameTroop?._interpreter,
+            ...($gameMap?.events() ?? []).map(event => event._interpreter),
+            ...($gameMap?._commonEvents ?? []).map(event => event._interpreter)
+        ];
+        let source;
+        for (const root of roots) {
+            for (let interpreter = root; interpreter; interpreter = interpreter._childInterpreter) {
+                if (!interpreter.isRunning()) continue;
+                if (interpreter._phileasHotKeysEventId === id) return true;
+
+                // Older saves lost the non-index properties on command arrays.
+                if (interpreter._phileasHotKeysEventId === undefined &&
+                    interpreter._list.length === list.length) {
+                    source ??= JSON.stringify(list);
+                    if (JSON.stringify(interpreter._list) === source) return true;
+                }
             }
-            
-            blockedEvents.add(id);
         }
-        
+        return false;
+    }
+
+    function triggerPhileasCommonEvent(id) {
+        const list = $dataCommonEvents?.[id]?.list;
+        if (!list || !$gameTemp) return;
+        if (list.phileasGameHotKeysBlock &&
+            ($gameTemp._commonEventQueue.includes(id) || isCommonEventRunning(id, list))) return;
+
         $gameTemp.reserveCommonEvent(id);
     }
     
     function triggerPhileasSwitch(id) {
-        if (id != undefined) {
+        if (id != undefined && $gameSwitches) {
             let s = $gameSwitches.value(id);
             $gameSwitches.setValue(id, !s);
         }
     }
     
+    function hotKeysSuppressed() {
+        return disableHotKeys || (typeof Scene_PhileasInput !== "undefined" &&
+            SceneManager._scene instanceof Scene_PhileasInput);
+    }
+
     function triggerPhileasKeyboard(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         
@@ -432,7 +458,7 @@
     }
     
     function triggerPhileasGamepad(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         
@@ -441,7 +467,7 @@
     }
     
     function triggerPhileasMouse(code) {
-        if (disableHotKeys == true) {
+        if (hotKeysSuppressed()) {
             return;
         }
         
@@ -450,7 +476,7 @@
     }
     
     function phileasHotKeysKeyDownHandler(event) {
-        triggerPhileasKeyboard(event.keyCode);
+        if (!event.repeat) triggerPhileasKeyboard(event.keyCode);
     }
     
     function phileasHotKeysMouseDownHandler(event) {
@@ -498,22 +524,10 @@
         }
     };
     
-    const Origin_clear = Game_Interpreter.prototype.clear;
-    Game_Interpreter.prototype.clear = function() {
-        if (this._list != undefined && this._list.phileasGameHotKeysBlock === true) {
-            blockedEvents.delete(this._list.phileasEventId);
-        }
-        
-        Origin_clear.call(this);
-    };
-    
-    const Origin_terminate = Game_Interpreter.prototype.terminate;
-    Game_Interpreter.prototype.terminate = function() {
-        if (this._list != undefined && this._list.phileasGameHotKeysBlock === true) {
-            blockedEvents.delete(this._list.phileasEventId);
-        }
-        
-        Origin_terminate.call(this);
+    const Origin_setup = Game_Interpreter.prototype.setup;
+    Game_Interpreter.prototype.setup = function(list, eventId) {
+        Origin_setup.call(this, list, eventId);
+        this._phileasHotKeysEventId = list?.phileasGameHotKeysBlock ? list.phileasEventId : 0;
     };
     
     const Origin_loaded = Scene_Boot.prototype.onDatabaseLoaded;
@@ -530,7 +544,7 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
-        blockedEvents.clear();
+        setHotKeysState(false);
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -543,8 +557,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        setHotKeysState(contents.phileasDisableHotKeys || false);
-        blockedEvents.clear();
+        setHotKeysState(contents.phileasDisableHotKeys ?? false);
     };
     
 }());

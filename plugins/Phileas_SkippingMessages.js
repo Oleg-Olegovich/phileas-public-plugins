@@ -14,11 +14,14 @@
 //                           Added "skip to input" feature
 // 2026.February.2 Ver1.4.1 Fixed message skipping during battle
 // 2026.April.4 Ver1.4.2 Fixed "skip only seen text" feature
+// 2026.December.14 Ver1.4.3 Initialize the seen-message cache and preserve message identity across events
 //                       Data about seen text is saved more often
+// 2026.December.14 Ver1.4.4 Honor Action Button Settings in either order and reset skip flags on New Game and load
+// 2026.December.17 Ver1.4.5 Keep event commands running while skipping to input and show skip buttons during dialogue
 
 /*:
  * @target MZ
- * @plugindesc v1.4.2 The plugin allows to skip messages by pressing any key
+ * @plugindesc v1.4.5 The plugin allows to skip messages by pressing any key
  * @author Phileas
  * 
  * 
@@ -165,7 +168,7 @@
  * @default control
  * @arg keyCode
  * @text Key Numeric Code
- * @desc ЕIf it is greater than 0, the argument with the name is ignored
+ * @desc If it is greater than 0, the argument with the name is ignored
  * @type number
  * @default 0
  *
@@ -199,6 +202,9 @@
  * 
  *
  * @help
+ * Skip To Input advances dialogue up to a choice, number input, or item selection.
+ * Event commands between messages still run.
+ *
  * To assign a keyboard key, use a unique string identifier.
  * If you haven't redefined them, then they look like this:
  *     9: "tab", // tab
@@ -230,7 +236,7 @@
  *
  * You can also choose the speed of text skipping: slow or fast.
  * 
- * The plugin provides 4 commands:
+ * The plugin provides 8 commands:
  * 1) Set the skip key - assigns a new messages skip key.
  * 2) Set the skip speed - assigns a new messages skip speed.
  * 3) Skip unseen.
@@ -260,16 +266,18 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.4.2 Плагин позволяет пропускать сообщения нажатием любой клавиши
+ * @plugindesc v1.4.5 Плагин позволяет пропускать сообщения нажатием любой клавиши
  * @author Phileas
  * 
  * 
@@ -451,6 +459,9 @@
  * 
  *
  * @help
+ * Пропуск до ввода ускоряет диалог до выбора, ввода числа или выбора предмета.
+ * Команды события между сообщениями продолжают выполняться.
+ *
  * Чтобы назначить клавишу клавиатуры,
  * используйте её уникальный строковый идентификатор.
  * Если вы не переопределили их, то они выглядят так:
@@ -483,7 +494,7 @@
  *
  * Вы также можете выбрать скорость пропуска текста: медленную или быструю.
  * 
- * Плагин предоставляет 4 команды:
+ * Плагин предоставляет 8 команд:
  * 1) Установить клавишу пропуска - назначает новую клавишу пропуска сообщений.
  * 2) Установить скорость пропуска - назначает новую скорость пропуска сообщений.
  * 3) Пропускать непрочитанное.
@@ -513,11 +524,13 @@
  * Телеграм: olekolegovich
  * 
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 "use strict";
@@ -563,10 +576,13 @@
     let $isFastMode = false;
     let $skipUnseenOn = false;
 
-    let $skipToChoices = false;
+    let $messageInterpreter = null;
+    let $skipToInputInterpreter = null;
 
     let $seenCash = {}; // { tag: true }
     let $seenCashDirtiness = 0;
+    let $seenCashLoad;
+    let $seenCashSave = Promise.resolve();
     const commonEventIdByList = new WeakMap();
 
     setSkipOnCancel();
@@ -596,11 +612,11 @@
     }
 
     function skipUnseen() {
-        skipUnseen = true;
+        $skipUnseenOn = true;
     }
 
     function dontSkipUnseen() {
-        skipUnseen = false;
+        $skipUnseenOn = false;
     }
 
     function enableSkip() {
@@ -609,6 +625,7 @@
 
     function disableSkip() {
         $skipEnabled = false;
+        $skipToInputInterpreter = null;
     }
 
     function enableFastForward() {
@@ -617,6 +634,7 @@
 
     function disableFastForward() {
         $fastForwardEnabled = false;
+        $skipToInputInterpreter = null;
     }
 
 
@@ -689,10 +707,6 @@
             return false;
         }
 
-        if ($skipToChoices) {
-            return true;
-        }
-
         const scene = SceneManager._scene;
 
         return scene instanceof Scene_Message && scene.isFastForwardButtonPressed()
@@ -739,35 +753,28 @@
 
     function saveSeenCash() {
         const json = JSON.stringify($seenCash);
-        StorageManager.saveObject($seenCashFileName, json);
         $seenCashDirtiness = 0;
+        $seenCashSave = $seenCashSave.then(() => StorageManager.saveObject($seenCashFileName, json)).catch(error => {
+            console.warn("Could not save seen messages cache:", error);
+        });
+        return $seenCashSave;
     }
 
     function loadSeenCash() {
-        StorageManager.loadObject($seenCashFileName).then(json => {
-            $seenCash = JSON.parse(json);
-            return 0;
-        })
-        .catch(() => {
-            console.warn("Could not load seen messages cash!");
+        $seenCashLoad ??= StorageManager.loadObject($seenCashFileName).then(json => {
+            const seen = typeof json === "string" ? JSON.parse(json) : json;
+            if (seen && typeof seen === "object" && !Array.isArray(seen)) {
+                $seenCash = { ...seen, ...$seenCash };
+            }
+        }).catch(error => {
+            console.warn("Could not load seen messages cache:", error);
         });
+        return $seenCashLoad;
     }
 
 
 //-----------------------------------------------------------------------------
 // Objects
-
-    Game_Interpreter.prototype.phileasStopSkipCommands = function() {
-        return [102, 103, 104];
-    };
-
-    Game_Temp.prototype.phileasSaveMessageInterpreter = function(interpreter) {
-        this._phileasMessageInterpreter = interpreter;
-    };
-
-    Game_Temp.prototype.phileasGetMessageInterpreter = function() {
-        return this._phileasMessageInterpreter;
-    };
 
     Game_Interpreter.prototype.makeCurrentShowTextUid = function() {
         const info = this._eventSourceInfo;
@@ -793,16 +800,6 @@
             return { type: "unknown" };
         }
 
-        if (eventId > 0) {
-            const mapId = this._mapId || ($gameMap ? $gameMap.mapId() : 0);
-            return {
-                type: "map",
-                mapId,
-                eventId,
-                pageIndex: this._phileasFindPageIndexByList(eventId, list)
-            };
-        }
-
         let commonEventId = commonEventIdByList.get(list);
         if (!commonEventId) {
             commonEventId = this._phileasFindCommonEventIdByList(list);
@@ -815,6 +812,15 @@
             return {
                 type: "common",
                 commonEventId
+            };
+        }
+
+        if (eventId > 0) {
+            return {
+                type: "map",
+                mapId: this._mapId || ($gameMap ? $gameMap.mapId() : 0),
+                eventId,
+                pageIndex: this._phileasFindPageIndexByList(eventId, list)
             };
         }
 
@@ -928,23 +934,21 @@
         this._skipToChoicesButton.x = $skipToChoicesButton.x;
         this._skipToChoicesButton.y = $skipToChoicesButton.y;
         this._skipToChoicesButton.visible = false;
-        this._skipToChoicesButton.setClickHandler(() => $skipToChoices = true);
+        this._skipToChoicesButton.setClickHandler(startSkippingToInput);
 
         this.addWindow(this._skipToChoicesButton);
     };
 
     Scene_Map.prototype.updateSkipButtons = function() {
-        if (!this._menuButton) {
-            return;
-        }
+        const message = this._messageWindow;
+        const show = $skipEnabled && this.isActive() && $gameMessage.hasText() &&
+            !message.isAnySubWindowActive();
+        this.setSkipButtonsVisible(show);
+    };
 
-        if (this._fastForwardButton) {
-            this._fastForwardButton.visible = this._menuButton.visible;
-        }
-
-        if (this._skipToChoicesButton) {
-            this._skipToChoicesButton.visible = this._menuButton.visible;
-        }
+    Scene_Map.prototype.setSkipButtonsVisible = function(visible) {
+        if (this._fastForwardButton) this._fastForwardButton.visible = visible;
+        if (this._skipToChoicesButton) this._skipToChoicesButton.visible = visible && $fastForwardEnabled;
     };
 
     Scene_Message.prototype.isFastForwardButtonPressed = function() {
@@ -958,48 +962,57 @@
 //-----------------------------------------------------------------------------
 // Objects
 
-    const Game_Interpreter_currentCommand = Game_Interpreter.prototype.currentCommand;
-    Game_Interpreter.prototype.currentCommand = function() {
-        if (!$fastForwardEnabled || !$skipToChoices) {
-            return Game_Interpreter_currentCommand.call(this);
+    function startSkippingToInput() {
+        const scene = SceneManager._scene;
+        if ($skipEnabled && $fastForwardEnabled && $gameMessage?.hasText() &&
+            scene instanceof Scene_Message && scene._messageWindow &&
+            !scene._messageWindow.isAnySubWindowActive()) {
+            $skipToInputInterpreter = $messageInterpreter;
         }
+    }
 
-        $skipToChoices = false;
-        const stopCommands = this.phileasStopSkipCommands();
+    function isSkippingToInput() {
+        for (let interpreter = $skipToInputInterpreter; interpreter; interpreter = interpreter._childInterpreter) {
+            if (interpreter === $messageInterpreter) return true;
+        }
+        return false;
+    }
 
-        for (; this._index < this._list.length; ++this._index) {
-            let currentCode = this._list[this._index].code;
-            const nextCode = this.nextEventCode();
-
-            if (stopCommands.includes(currentCode) || stopCommands.includes(nextCode)) {
-                if (currentCode === 401) {
-                    while (currentCode != 101) {
-                        --this._index;
-                        currentCode = this._list[this._index].code;
-                    }
-                }
-
-                break;
+    const Game_Interpreter_command101 = Game_Interpreter.prototype.command101;
+    Game_Interpreter.prototype.command101 = function(params) {
+        const uid = $skipUnseenFeatureEnabled ? this.makeCurrentShowTextUid() : null;
+        const started = Game_Interpreter_command101.call(this, params);
+        if (started) {
+            $messageInterpreter = this;
+            if ($skipUnseenFeatureEnabled) {
+                this._currentShowTextUid = uid;
+                $gameMessage._messageUid = uid;
             }
         }
-
-        return Game_Interpreter_currentCommand.call(this);
+        return started;
     };
 
-    const Game_Interpreter_executeCommand = Game_Interpreter.prototype.executeCommand;
-    Game_Interpreter.prototype.executeCommand = function() {
-        const command = this.currentCommand();
+    const Game_Interpreter_terminate = Game_Interpreter.prototype.terminate;
+    Game_Interpreter.prototype.terminate = function() {
+        Game_Interpreter_terminate.call(this);
+        if (this === $skipToInputInterpreter) $skipToInputInterpreter = null;
+    };
 
-        if (command) {
-            $gameTemp.phileasSaveMessageInterpreter(this);
+    const Window_Message_startInput = Window_Message.prototype.startInput;
+    Window_Message.prototype.startInput = function() {
+        const started = Window_Message_startInput.call(this);
+        if (started) $skipToInputInterpreter = null;
+        return started;
+    };
+
+    const Window_Message_updateWait = Window_Message.prototype.updateWait;
+    Window_Message.prototype.updateWait = function() {
+        if (isSkippingToInput()) {
+            this._waitCount = 0;
+            this._pauseSkip = true;
         }
-
-        return Game_Interpreter_executeCommand.call(this);
+        return Window_Message_updateWait.call(this);
     };
-
-
-//-----------------------------------------------------------------------------
-// Windows
 
     if ($skipUnseenFeatureEnabled) {
         const Original_SceneManager_reloadGame = SceneManager.reloadGame;
@@ -1044,62 +1057,49 @@
             this._currentShowTextUid = null;
         };
 
-        const Original_Game_Interpreter_command101 = Game_Interpreter.prototype.command101;
-        Game_Interpreter.prototype.command101 = function(params) {
-            this._currentShowTextUid = this.makeCurrentShowTextUid();
-            $gameMessage._messageUid = this._currentShowTextUid;
-
-            return Original_Game_Interpreter_command101.call(this, params);
-        };
-
         const Original_Game_Message_clear = Game_Message.prototype.clear;
         Game_Message.prototype.clear = function() {
+            const hasMorePages = this._nextTexts?.length > 0;
             Original_Game_Message_clear.call(this);
-            this._messageUid = null;
+            if (!hasMorePages) {
+                this._messageUid = null;
+            }
         };
 
         Game_Message.prototype.messageUid = function() {
             return this._messageUid;
         };
 
-        const Original_isTriggered = Window_Message.prototype.isTriggered;
-        Window_Message.prototype.isTriggered = function() {
-             if ($skipToChoices) {
-                this._pauseSkip = $isFastMode;
-                return true;
-            }
-
-            if (isSkipKeyPressed()) {
-                const isMsgSeen = checkSeenCash(this.phileasGetTag());
-                if (isMsgSeen || isSkipUnseenEnabled()) {
-                    this._pauseSkip = $isFastMode;
-                    return true;
-                }
-            }
-
-            return Original_isTriggered.call(this);
-        };
-
-        const Original_terminateMessage = Window_Message.prototype.terminateMessage;
-        Window_Message.prototype.terminateMessage = function() {
-            addSeenCash(this.phileasGetTag());
-            Original_terminateMessage.call(this);
-        };
-    } else {
-        const Original_isTriggered = Window_Message.prototype.isTriggered;
-        Window_Message.prototype.isTriggered = function() {
-            if (isSkipKeyPressed()) {
-                this._pauseSkip = $isFastMode;
-                return true;
-            }
-
-            return Original_isTriggered.call(this);
-        };
     }
 
+    const Original_isTriggered = Window_Message.prototype.isTriggered;
+    Window_Message.prototype.isTriggered = function() {
+        if (isSkippingToInput()) {
+            this._pauseSkip = true;
+            return true;
+        }
+        if (isSkipKeyPressed() && (isSkipUnseenEnabled() || checkSeenCash(this.phileasGetTag()))) {
+            this._pauseSkip = $isFastMode;
+            return true;
+        }
+        return Original_isTriggered.call(this);
+    };
+
+    const Original_terminateMessage = Window_Message.prototype.terminateMessage;
+    Window_Message.prototype.terminateMessage = function() {
+        const hasMorePages = $gameMessage._nextTexts?.length > 0;
+        if ($skipUnseenFeatureEnabled && !hasMorePages) addSeenCash(this.phileasGetTag());
+        Original_terminateMessage.call(this);
+        if (!hasMorePages) $messageInterpreter = null;
+    };
+
+    const Original_updateShowFast = Window_Message.prototype.updateShowFast;
     Window_Message.prototype.updateShowFast = function() {
-        if (this.isTriggered() && $fastForwardEnabled) {
+        if (isSkippingToInput()) {
             this._showFast = true;
+            this._pauseSkip = true;
+        } else if ($fastForwardEnabled) {
+            Original_updateShowFast.call(this);
         }
     };
 
@@ -1123,7 +1123,7 @@
     const Scene_Map_hideMenuButton = Scene_Map.prototype.hideMenuButton;
     Scene_Map.prototype.hideMenuButton = function() {
         Scene_Map_hideMenuButton.call(this);
-        this.updateSkipButtons();
+        this.setSkipButtonsVisible(false);
     };
 
 
@@ -1133,6 +1133,10 @@
     const Original_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function () {
         Original_setupNewGame.call(this);
+        $skipEnabled = true;
+        $fastForwardEnabled = true;
+        $messageInterpreter = null;
+        $skipToInputInterpreter = null;
         $isFastMode = $defaultFastMode;
         $skipUnseenOn = $defaultSkipUnseen;
 
@@ -1159,6 +1163,8 @@
     const Original_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function (contents) {
         Original_extractSaveContents.call(this, contents);
+        $messageInterpreter = null;
+        $skipToInputInterpreter = null;
         $skipEnabled = contents.phileasSkippingMessages_skipEnabled === false
             ? false
             : true;
@@ -1176,10 +1182,8 @@
     const SceneManager_onKeyDown = SceneManager.onKeyDown;
     SceneManager.onKeyDown = function(event) {
         SceneManager_onKeyDown.call(this, event);
-        if ($skipEnabled && $skipToChoicesKeyCode) {
-            if (event.keyCode === $skipToChoicesKeyCode) {
-                $skipToChoices = true;
-            }
+        if ($skipToChoicesKeyCode && event.keyCode === $skipToChoicesKeyCode && !event.repeat) {
+            startSkippingToInput();
         }
     };
 

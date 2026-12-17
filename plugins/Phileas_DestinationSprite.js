@@ -4,10 +4,12 @@
 // [Update History]
 // 2024.April.14 Ver1.0.0 First Release
 // 2025.January.13 Ver1.0.1 Fixed invisible type
+// 2026.December.14 Ver1.0.2 Handle absent animation settings and invalid scale values
+// 2026.December.17 Ver1.0.3 Fit enlarged destination markers on the bitmap without clipping their outlines or hollow centers
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Customize the destination sprite
+ * @plugindesc v1.0.3 Customize the destination sprite
  * @author Phileas
  *
  * @param type
@@ -81,11 +83,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~AnimStruct:
@@ -128,7 +132,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Кастомизация спрайта назначения
+ * @plugindesc v1.0.3 Кастомизация спрайта назначения
  * @author Phileas
  *
  * @param type
@@ -203,11 +207,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~AnimStruct:ru
@@ -261,42 +267,60 @@
     const color = parameters["color"] || "#ffffff";
     const outlineColor = parameters["outlineColor"] || "";
     const blendMode = Number(parameters["blendMode"] || 0);
-    const scale = Number(parameters["scale"] || 0);
-    const animation = parseAnimParam(parameters["animation"]);
+    const scale = Math.max(0.01, Number(parameters["scale"]) || 1);
+    const animation = parseAnimParam(parameters["animation"] || "{}");
     
     function parseAnimParam(params) {
         params = JSON.parse(params);
         let anim = {};
-        anim.bounceRate = Number(params["bounceRate"] || 0);
-        anim.minOpacity = Number(params["minOpacity"] || 0);
-        anim.maxOpacity = Number(params["maxOpacity"] || 0);
-        anim.minScale = Number(params["minScale"] || 0);
-        anim.maxScale = Number(params["maxScale"] || 0);
+        anim.bounceRate = Math.max(1, Number(params["bounceRate"] || 20));
+        anim.minOpacity = Number(params["minOpacity"] ?? 16);
+        anim.maxOpacity = Number(params["maxOpacity"] ?? 192);
+        anim.minScale = Number(params["minScale"] ?? 0.15);
+        anim.maxScale = Number(params["maxScale"] ?? 1.50);
         return anim;
     }
 
     function drawSquare(bitmap, size) {
-        const side = scale * size;
-        const coord = (size - side) / 2;
-        bitmap.clearRect(coord, coord, side, side);
+        const side = size;
+        const coord = (bitmap.width - side) / 2;
+        bitmap.fillRect(coord, coord, side, side, outlineColor || color);
+        if (outlineColor && side > 2) {
+            bitmap.fillRect(coord + 1, coord + 1, side - 2, side - 2, color);
+        }
     }
 
     function drawFrame(bitmap, size) {
-        drawSquare(bitmap);
-        const side = scale * size - 8;
-        const coord = ((size - side) / 2) + 4;
-        bitmap.clearRect(coord, coord, side, side);
+        drawSquare(bitmap, size);
+        const inside = size - 8;
+        if (inside > 0) {
+            const coord = (bitmap.width - inside) / 2;
+            bitmap.clearRect(coord, coord, inside, inside);
+        }
     }
 
     function drawCircle(bitmap, diameter) {
         const radius = diameter / 2;
-        bitmap.drawCircle(radius, radius, Math.floor(scale * radius) - 1, color);
+        const outer = Math.max(0.5, radius - 1);
+        const center = bitmap.width / 2;
+        bitmap.drawCircle(center, center, outer, outlineColor || color);
+        if (outlineColor && outer > 1) {
+            bitmap.drawCircle(center, center, outer - 1, color);
+        }
     }
 
     function drawRing(bitmap, diameter) {
         drawCircle(bitmap, diameter);
         const radius = diameter / 2;
-        bitmap.drawCircle(radius, radius, Math.floor(scale * radius) - 4, "clear");
+        const inside = radius - 4;
+        const center = bitmap.width / 2;
+        if (inside > 0) {
+            const context = bitmap.context;
+            context.save();
+            context.globalCompositeOperation = "destination-out";
+            bitmap.drawCircle(center, center, inside, "#ffffff");
+            context.restore();
+        }
     }
 
     var drawer = null;
@@ -317,12 +341,10 @@
 
     function drawDestSprite(width, height) {
         const size = Math.min(width, height);
-        const bitmap = new Bitmap(size, size);
-        if (outlineColor != "") {
-            bitmap.outlineColor = outlineColor;
-        }
-
-        drawer(bitmap, size);
+        const diameter = size * scale;
+        const canvasSize = Math.ceil(Math.max(size, diameter));
+        const bitmap = new Bitmap(canvasSize, canvasSize);
+        (drawer || drawSquare)(bitmap, diameter);
         return bitmap;
     }
 
