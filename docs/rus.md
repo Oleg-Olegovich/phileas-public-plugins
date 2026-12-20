@@ -56,13 +56,6 @@
 | **Phileas' Pictures Collision** | Определение коллизии (пересечения) картинок | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PicturesCollision.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-pictures-collision.683) |
 | **Phileas' Picture Outline** | Чёткие обводки картинок | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PictureOutline.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-picture-outline.767) |
 
-#### Устаревшее
-| Название | Описание | Код | Форум |
-| --- | --- | --- | --- |
-| **Phileas' Fullscreen Option** | Добавляет полноэкранный режим в меню настроек. Расширенные настройки доступны в Phileas' Options Manager. | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_FullscreenOption.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-fullscreen-option.296) |
-| **Phileas' Player Immobilizer** | Управление движением игрока (функционал расширен в Phileas' Movement Controller) | [MV](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerImmobilizer_MV.js)<br/> [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerImmobilizer.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-player-immobilizer.301) |
-| **Phileas' Player Movement Inversion** | Инверсия движения игрока (функционал расширен в Phileas' Movement Controller) | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerMovementInversion.js) | [Тема](https://rpgmakerunion.ru/thread/mz-phileass-player-movement-inversion.356) |
-
 #### Модификации чужих плагинов
 | Название | Описание | Код | Форум | Оригинал |
 | --- | --- | --- | --- | --- |
