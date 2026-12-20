@@ -56,13 +56,6 @@ Some of the plugins for MZ can work on MV. But I haven't tested it. Write to [me
 | **Phileas' Pictures Collision** | Determining the collision (intersection) of images | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PicturesCollision.js) | [Thread](https://forums.rpgmakerweb.com/index.php?threads/phileass-pictures-collision.166705/) |
 | **Phileas' Picture Outline** | Clear picture outlines | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PictureOutline.js) | [Thread](https://forums.rpgmakerweb.com/index.php?threads/mz-phileass-picture-outline-clear-picture-outlines.168355/) |
 
-#### Obsolete
-| Name | Description | Code | Forum |
-| --- | --- | --- | --- |
-| **Phileas' Fullscreen Option** | Adds a fullscreen toggle to the Options menu. See Phileas' Options Manager for additional settings. | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_FullscreenOption.js) | [Thread](https://forums.rpgmakerweb.com/index.php?threads/phileass-fullscreen-option-mz-fullscreen-toggle-option.158532/) |
-| **Phileas' Player Immobilizer** | Player movement control (stopping movement by command or switch) | [MV](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerImmobilizer_MV.js)<br/> [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerImmobilizer.js) | [Thread](https://forums.rpgmakerweb.com/index.php?threads/mz-phileass-player-immobilizer-mz-player-movement-manager-controller.158533/) |
-| **Phileas' Player Movement Inversion** | Inversion of the player's movement | [MZ](https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_PlayerMovementInversion.js) | [Thread](https://forums.rpgmakerweb.com/index.php?threads/phileass-player-movement-inversion-mz-player-movement-manager-controller.160218/) |
-
 #### Modified third-party plugins
 | Name | Description | Code | Forum | Original |
 | --- | --- | --- | --- | --- |
