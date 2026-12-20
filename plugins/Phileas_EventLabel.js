@@ -16,10 +16,11 @@
 // 2025.April.06 Ver1.4.0 Added font family tag
 // 2026.December.14 Ver1.4.1 Keep event notes intact and restore label settings across saves
 // 2026.December.17 Ver1.4.2 Keep original and previously overridden label tags across maps and saves, and fix image chooser directories
+// 2026.December.20 Ver1.4.3 Use the current event position and loop-map distances for label visibility and direction
 
 /*:
  * @target MZ
- * @plugindesc v1.4.2 Labels above map events
+ * @plugindesc v1.4.3 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -307,7 +308,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.4.2 Надписи над событиями карты
+ * @plugindesc v1.4.3 Надписи над событиями карты
  * @author Phileas
  *
  * @param Draw by default
@@ -668,7 +669,7 @@
     Window_PhileasEventLabel.prototype = Object.create(Window_Base.prototype);
     Window_PhileasEventLabel.prototype.constructor = Window_PhileasEventLabel;
 
-    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible, note = eventObject.note) {
+    Window_PhileasEventLabel.prototype.initialize = function(eventObject, isVisible, isEventVisible, note) {
         this.eventObject = eventObject;
         this.isPlayer = this.eventObject instanceof Game_Player;
         this.isVisible = isVisible;
@@ -678,7 +679,7 @@
         Window_Base.prototype.initialize.call(this, new Rectangle(0, 0, width, this.fittingHeight(1) + 10));
         this.opacity = this.contentsOpacity = 0;
         this.visible = false;
-        this.setPhileasLabelData(note);
+        this.setPhileasLabelData(note ?? (eventObject instanceof Game_Event ? eventObject.event().note : eventObject.note));
         this.drawPhileasLabel();
         SceneManager._scene._spriteset.addChild(this);
     };
@@ -754,45 +755,24 @@
         this.phileasEventLabelData.LabelOnlyOnHover = this.phileasEventLabelData.LabelOnlyOnHover == true || this.phileasEventLabelData.LabelOnlyOnHover == "yes";
     }
 
-    function isRightDirection(pX, pY, eX, eY) {
+    function isFacingEvent(dx, dy) {
         switch ($gamePlayer.direction()) {
-            case 1:
-                return pX > eX && pY < eY;
-            case 2:
-                return pY < eY;
-            case 3:
-                return pX < eX && pY < eY;
-            case 4:
-                return pX > eX;
-            case 6:
-                return pX < eX;
-            case 7:
-                return pX > eX && pY > eY;
-            case 8:
-                return pY > eY;
-            case 9:
-                return pX < eX && pY > eY;
+            case 1: return dx < 0 && dy > 0;
+            case 2: return dy > 0;
+            case 3: return dx > 0 && dy > 0;
+            case 4: return dx < 0;
+            case 6: return dx > 0;
+            case 7: return dx < 0 && dy < 0;
+            case 8: return dy < 0;
+            case 9: return dx > 0 && dy < 0;
+            default: return false;
         }
-
-        return false;
     }
 
     Window_PhileasEventLabel.prototype.isOnHover = function() {
         const mapX = $gameMap.canvasToMapX(currentCursorX);
         const mapY = $gameMap.canvasToMapY(currentCursorY);
-        const events = $gameMap.eventsXy(mapX, mapY);
-
-        if (events.length === 0) {
-            return;
-        }
-        
-        for (let i = 0; i < events.length; ++i) {
-            if (events[i]._eventId == this.eventObject.id) {
-                return true;
-            }
-        }
-
-        return false;
+        return $gameMap.eventsXy(mapX, mapY).includes(this.eventObject);
     };
 
     Window_PhileasEventLabel.prototype.playerIsOnHover = function() {
@@ -808,11 +788,11 @@
             return false;
         }
 
-        let pX = $gamePlayer.x;
-        let pY = $gamePlayer.y;
-        if (this.phileasEventLabelData.LabelDistance < Math.abs(pX - this.eventObject.x)
-            || this.phileasEventLabelData.LabelDistance < Math.abs(pY - this.eventObject.y)
-            || this.phileasEventLabelData.LabelCheckDirection && !isRightDirection(pX, pY, this.eventObject.x, this.eventObject.y)
+        const dx = $gameMap.deltaX(this.eventObject.x, $gamePlayer.x);
+        const dy = $gameMap.deltaY(this.eventObject.y, $gamePlayer.y);
+        if (this.phileasEventLabelData.LabelDistance < Math.abs(dx)
+            || this.phileasEventLabelData.LabelDistance < Math.abs(dy)
+            || this.phileasEventLabelData.LabelCheckDirection && !isFacingEvent(dx, dy)
             || SceneManager._scene._encounterEffectDuration > 0) {
             return false;
         }
@@ -962,14 +942,14 @@
                 continue;
             }
 
-            let e = events[i]._character.event();
-
-            const note = labelNote(e.note, commandEventLabels[$gameMap._mapId]?.[e.id]);
+            const event = events[i]._character;
+            const id = event.eventId();
+            const note = labelNote(event.event().note, commandEventLabels[$gameMap._mapId]?.[id]);
             const meta = getMeta(note);
 
             if (meta.LabelText != undefined || meta.LabelImage != undefined) {
-                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible, note);
-                SceneManager._scene.phileasLabelWindows[e.id] = label;
+                const label = new Window_PhileasEventLabel(event, PhileasEventLabelSettings.drawByDefault, events[i].visible, note);
+                SceneManager._scene.phileasLabelWindows[id] = label;
                 events[i].phileasEventLabelWindow = label;
             }
         }
@@ -1046,16 +1026,10 @@
             label = scene.phileasLabelWindows[eventId];
         }
         else {
-            label = new Window_PhileasEventLabel(event.event(), PhileasEventLabelSettings.drawByDefault);
+            const sprite = scene._spriteset._characterSprites.find(sprite => sprite._character === event);
+            label = new Window_PhileasEventLabel(event, PhileasEventLabelSettings.drawByDefault, sprite?.visible);
             scene.phileasLabelWindows[eventId] = label;
-            let sprites = scene._spriteset._characterSprites;
-            for (let i = 0; i < sprites.length; ++i) {
-                if (sprites[i]._character instanceof Game_Event && sprites[i]._character.event().id == eventId) {
-                    sprites[i].phileasEventLabelWindow = label;
-                    break;
-                }
-            }
-
+            if (sprite) sprite.phileasEventLabelWindow = label;
         }
 
         label.setPhileasLabelData(text);

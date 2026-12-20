@@ -7,10 +7,11 @@
 // 2025.June.14 Ver1.1.1 Optimized pixel-by-pixel collision calculation
 // 2026.December.14 Ver1.1.2 Check the picture shown or replaced before the sprites update that frame
 // 2026.December.17 Ver1.1.3 Reject zero-area pictures in collision checks, including rotated zero-scale pictures
+// 2026.December.20 Ver1.1.4 Check the current origin and geometry before the spriteset updates after moving a picture
 
 /*:
  * @target MZ
- * @plugindesc v1.1.3 Picture collision search
+ * @plugindesc v1.1.4 Picture collision search
  * @author Phileas
  *
  * @command isColliding
@@ -60,7 +61,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.3 Поиск коллизии картинок
+ * @plugindesc v1.1.4 Поиск коллизии картинок
  * @author Phileas
  *
  * @command isColliding
@@ -117,22 +118,19 @@
     PluginManager.registerCommand("Phileas_PicturesCollision", "isColliding", isColliding);
 
     const masks = new WeakMap();
-    const displayedPictures = new WeakMap();
 
     function pictureSprite(id) {
         const sprite = phileasCollisionPictures[id];
         const picture = sprite?.picture();
         if (!picture) return null;
 
-        // Show Picture replaces the model before the spriteset updates this frame.
-        if (displayedPictures.get(sprite) !== picture) {
-            sprite.updateBitmap();
-            sprite.updateOrigin();
-            sprite.updatePosition();
-            sprite.updateScale();
-            sprite.updateOther();
-            displayedPictures.set(sprite, picture);
-        }
+        // A picture command can change its origin or replace it before the spriteset updates.
+        // Refresh its display properties without processing pointer input.
+        sprite.updateBitmap();
+        sprite.updateOrigin();
+        sprite.updatePosition();
+        sprite.updateScale();
+        sprite.updateOther();
 
         return sprite.worldVisible && sprite.opacity > 0 && sprite.bitmap?.isReady()
             ? sprite
@@ -243,12 +241,6 @@
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
-    const Origin_SpriteUpdate = Sprite_Picture.prototype.update;
-    Sprite_Picture.prototype.update = function() {
-        Origin_SpriteUpdate.call(this);
-        displayedPictures.set(this, this.picture());
-    };
-
     const Origin_SpriteInitialize = Sprite_Picture.prototype.initialize;
     Sprite_Picture.prototype.initialize = function(pictureId) {
         phileasCollisionPictures[pictureId] = this;

@@ -5,10 +5,11 @@
 // 2025.February.04 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Queue picture common events in order and load saves made without the plugin
 // 2026.December.14 Ver1.0.2 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.20 Ver1.0.3 Keep a click bound to the picture that received the press if its slot is reused
 
 /*:
  * @target MV
- * @plugindesc v1.0.2 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.0.3 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas
  *
  * @help
@@ -82,7 +83,7 @@
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.2 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.0.3 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas
  * 
  * @help
@@ -479,7 +480,7 @@ Sprite_Picture.prototype.hitTest = function(x, y) {
 };
 
 Sprite_Picture.prototype.isPressed = function() {
-    return this._pressed;
+    return !!this._pressed && this._phileasPressedPicture === $gameScreen.picture(this._pictureId);
 };
 
 Sprite_Picture.prototype.onMouseEnter = function() {
@@ -509,15 +510,12 @@ Sprite_Picture.prototype.isBeingTouched = function() {
 };
 
 Sprite_Picture.prototype.processTouch = function() {
-    if (!Phileas_PointerPictureTrigger.isPluginEnabled) {
-        return;
-    }
-
     const picture = $gameScreen.picture(this._pictureId);
-
-    if (picture == undefined) {
-        return;
+    if (!Phileas_PointerPictureTrigger.isPluginEnabled || !picture || this._phileasPressedPicture !== picture) {
+        this._pressed = false;
+        this._phileasPressedPicture = null;
     }
+    if (!Phileas_PointerPictureTrigger.isPluginEnabled || !picture) return;
 
     if (this.isClickEnabled()) {
         if (this.isBeingTouched()) {
@@ -528,6 +526,7 @@ Sprite_Picture.prototype.processTouch = function() {
 
             if (TouchInput.isTriggered()) {
                 this._pressed = true;
+                this._phileasPressedPicture = picture;
                 this.onPress();
             }
         } else {
@@ -536,15 +535,19 @@ Sprite_Picture.prototype.processTouch = function() {
             }
 
             this._pressed = false;
+            this._phileasPressedPicture = null;
             this._hovered = false;
         }
 
-        if (this._pressed && TouchInput.isReleased()) {
+        if (TouchInput.isReleased()) {
+            const clicked = this.isPressed();
             this._pressed = false;
-            this.onClick();
+            this._phileasPressedPicture = null;
+            if (clicked) this.onClick();
         }
     } else {
         this._pressed = false;
+        this._phileasPressedPicture = null;
         this._hovered = false;
     }
 };

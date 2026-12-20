@@ -27,10 +27,11 @@
 // 2026.December.14 Ver1.8.2 Handle picture and global actions for a captured pointer press
 // 2026.December.14 Ver1.8.3 Ignore missing common events when processing picture actions
 // 2026.December.17 Ver1.8.4 Match the English minimum for exact variable values in the Russian editor
+// 2026.December.20 Ver1.8.5 Keep a click bound to the picture that received the press if its slot is reused
 
 /*:
  * @target MZ
- * @plugindesc v1.8.4 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.8.5 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -312,7 +313,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.8.4 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.8.5 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -862,16 +863,13 @@ const Phileas_PointerPictureTrigger = {};
 
     const Origin_processTouch = Sprite_Picture.prototype.processTouch;
     Sprite_Picture.prototype.processTouch = function() {
-        if (!isPluginEnabled) {
-            this._phileasCapturedPress = false;
-            Origin_processTouch.call(this);
-            return;
+        const picture = this.picture();
+        if (this._phileasCapturedPress && this._phileasCapturedPress !== picture) {
+            this._pressed = false;
+            this._phileasCapturedPress = null;
         }
-
-        const picture = $gameScreen.picture(this._pictureId);
-
-        if (!picture) {
-            this._phileasCapturedPress = false;
+        if (!isPluginEnabled || !picture) {
+            this._phileasCapturedPress = null;
             Origin_processTouch.call(this);
             return;
         }
@@ -894,7 +892,7 @@ const Phileas_PointerPictureTrigger = {};
         const anyClick = !!(clickAct || globalClickAct);
 
         if (!anyEnter && !anyExit && !anyPress && !anyClick) {
-            this._phileasCapturedPress = false;
+            this._phileasCapturedPress = null;
             delete this._prevEnterArea;
             delete this._prevExitArea;
             Origin_processTouch.call(this);
@@ -904,7 +902,7 @@ const Phileas_PointerPictureTrigger = {};
         if (!this.isClickEnabled()) {
             this._hovered = false;
             this._pressed = false;
-            this._phileasCapturedPress = false;
+            this._phileasCapturedPress = null;
             delete this._prevEnterArea;
             delete this._prevExitArea;
             return;
@@ -940,8 +938,8 @@ const Phileas_PointerPictureTrigger = {};
         const canClickPicture = isInArea(clickAct);
         const canClickGlobal = isInArea(globalClickAct);
         if (isTriggered) {
-            this._phileasCapturedPress = canPressPicture || canPressGlobal || canClickPicture || canClickGlobal;
-            this._pressed = this._phileasCapturedPress;
+            this._pressed = canPressPicture || canPressGlobal || canClickPicture || canClickGlobal;
+            this._phileasCapturedPress = this._pressed ? picture : null;
             this._phileasClickPicture = canClickPicture;
             this._phileasClickGlobal = canClickGlobal;
             if (canPressPicture || canPressGlobal) {
@@ -949,7 +947,7 @@ const Phileas_PointerPictureTrigger = {};
             }
         }
 
-        if (this._phileasCapturedPress && isReleased) {
+        if (isReleased && this._phileasCapturedPress === picture && this.picture() === picture) {
             const clickPicture = this._phileasClickPicture && canClickPicture;
             const clickGlobal = this._phileasClickGlobal && canClickGlobal;
             if (clickPicture || clickGlobal) {
@@ -959,7 +957,7 @@ const Phileas_PointerPictureTrigger = {};
 
         if (!isInside || !TouchInput.isPressed()) {
             this._pressed = false;
-            this._phileasCapturedPress = false;
+            this._phileasCapturedPress = null;
         }
     };
 
@@ -968,7 +966,9 @@ const Phileas_PointerPictureTrigger = {};
             return false;
         }
 
-        return this._pictureContainer.children.some(sprite => sprite._phileasCapturedPress);
+        return this._pictureContainer.children.some(sprite =>
+            sprite._phileasCapturedPress && sprite._phileasCapturedPress === sprite.picture()
+        );
     };
 
     const Origin_Scene_Map_isAnyButtonPressed = Scene_Map.prototype.isAnyButtonPressed;

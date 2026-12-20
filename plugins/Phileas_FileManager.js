@@ -11,10 +11,11 @@
 // 2026.December.14 Ver1.1.2 Keep Global Data writes inside the numbered save queue
 // 2026.December.14 Ver1.1.3 Capture numbered saves and their previews consistently with Global Data
 // 2026.December.17 Ver1.1.4 Wait for the thumbnail write before completing a numbered save
+// 2026.December.20 Ver1.1.5 Prepare numbered saves after reading their backups and expose when the browser file index is ready
 
 /*:
  * @target MZ
- * @plugindesc 1.1.4 Cross-platform file manager
+ * @plugindesc 1.1.5 Cross-platform file manager
  * @author Phileas
  * 
  * @param updateStamp
@@ -88,7 +89,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc 1.1.4 Кроссплатформенный менеджер файлов
+ * @plugindesc 1.1.5 Кроссплатформенный менеджер файлов
  * @author Phileas
  * 
  * @param updateStamp
@@ -513,7 +514,7 @@ Phileas_FileManager.queueSaveOperation = function(operation) {
     return pending;
 };
 
-DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+DataManager.phileasWriteNumberedSlot = async function(savefileId, write, prepare) {
     const globalInfo = this._globalInfo;
     if (!Array.isArray(globalInfo)) {
         throw new Error("Wait for the game to finish starting before writing a save.");
@@ -524,6 +525,7 @@ DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
     const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
         ? null
         : await StorageManager.loadZip(saveName);
+    prepare?.();
     try {
         return await write(saveName, globalInfo);
     } catch (error) {
@@ -569,23 +571,31 @@ DataManager.saveGame = function(savefileId, beforeSave) {
     const system = $gameSystem;
     return Phileas_FileManager.queueSaveOperation(async () => {
         if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
-        beforeSave?.();
         let preview;
-        try {
-            preview = this.phileasPrepareSavePreview?.(savefileId, this.savefileInfo(savefileId));
-        } catch (error) {
-            console.warn("Could not capture the save preview:", error);
-        }
+        const prepare = () => {
+            if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+            beforeSave?.();
+            try {
+                preview = this.phileasPrepareSavePreview?.(savefileId, this.savefileInfo(savefileId));
+            } catch (error) {
+                console.warn("Could not capture the save preview:", error);
+            }
+        };
+
         const globals = globalThis.GlobalDataManager;
-        if (!globals?.saveSlot && globals?.saveBeforeSlot) await globals.saveBeforeSlot(system);
-        const result = globals?.saveSlot
-            ? await globals.saveSlot(this.makeSavename(savefileId), savefileId)
-            : await this.phileasWriteNumberedSlot(savefileId, async () => {
+        let result;
+        if (globals?.saveSlot) {
+            prepare();
+            result = await globals.saveSlot(this.makeSavename(savefileId), savefileId);
+        } else {
+            if (globals?.saveBeforeSlot) await globals.saveBeforeSlot(system);
+            result = await this.phileasWriteNumberedSlot(savefileId, async () => {
                 DataManager.phileasCatalogWrite = null;
                 const saved = await Phileas_FileManager_saveGame.call(this, savefileId);
                 await DataManager.phileasCatalogWrite;
                 return saved;
-            });
+            }, prepare);
+        }
         if (preview) {
             try {
                 await preview(this.savefileInfo(savefileId));
@@ -734,4 +744,7 @@ if (!Utils.isNwjs() && typeof indexedDB !== "undefined") {
         req.onerror = () => reject(req.error);
     })).catch(error => console.warn("Could not index saved project files:", error)));
 }
-Phileas_FileManager.cacheReady = Promise.all(Phileas_FileManager_cacheReady);
+Phileas_FileManager.cacheReady = Promise.all(Phileas_FileManager_cacheReady).then(results => {
+    Phileas_FileManager.cacheLoaded = true;
+    return results;
+});

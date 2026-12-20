@@ -6,10 +6,11 @@
 // 2025.March.07 Ver1.0.1 Fixed cursor picture update
 // 2026.December.14 Ver1.0.2 Preload cursors without replacing map data and guard unavailable gamepad states
 // 2026.December.17 Ver1.0.3 Reset cursor visibility on New Game and decode encrypted cursor images
+// 2026.December.20 Ver1.0.4 Reset cursor settings on New Game and correct the left-button binding, offset fields, and help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.3 Simple cursor configuration
+ * @plugindesc v1.0.4 Simple cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -136,7 +137,7 @@
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_Cursor.js
  * 
  * Changes the cursor image to any of the img/system.
- * Animated cursors are supported, details below.
+ * You can use a separate image while the left mouse button is held.
  * Use png format!
  *
  * To change the cursor to the standard one, do not select an image in the parameter/argument (option "(None)").
@@ -145,6 +146,7 @@
  * - "Change the default cursor"
  * - "Change the battle cursor"
  * - "Change the menu cursor"
+ * - "Change the title screen cursor"
  * - "Hide cursor"
  * - "Show cursor"
  * 
@@ -194,14 +196,14 @@
  *
  * @param CursorXOffset
  * @text X offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The horizontal offset of the click point from the upper-left corner in pixels
  *
  * @param CursorYOffset
  * @text Y offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The vertical offset of the click point from the upper-left corner in pixels
@@ -209,7 +211,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.3 Простая конфигурация курсора
+ * @plugindesc v1.0.4 Простая конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -336,7 +338,7 @@
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_Cursor.js
  * 
  * Изменяет картинку курсора на любую из img/system.
- * Поддерживаются анимированные курсоры, подробности ниже.
+ * Для нажатой левой кнопки мыши можно указать отдельное изображение.
  * Используйте формат png!
  *
  * Чтобы изменить курсор на стандартный, в параметре/аргументе не выбирайте картинку (вариант "(Нет)").
@@ -345,6 +347,7 @@
  * - "Изменить курсор по умолчанию"
  * - "Изменить курсор боя"
  * - "Изменить курсор меню"
+ * - "Изменить курсор титульного экрана"
  * - "Скрыть курсор"
  * - "Показать курсор"
  * 
@@ -393,14 +396,14 @@
  *
  * @param CursorXOffset
  * @text Смещение по X
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по горизонтали от верхнего левого угла в пикселях
  *
  * @param CursorYOffset
  * @text Смещение по Y
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по вертикали от верхнего левого угла в пикселях
@@ -488,14 +491,22 @@
     var mapsPreload = parameters["mapsPreload"] == "true";
     var commonEventsPreload = parameters["commonEventsPreload"] == "true";
 
-    var defaultCursor = new PhileasCursorData();
-    defaultCursor.setFromParams(parameters["defaultCursor"]);
-    var battleCursor = new PhileasCursorData();
-    battleCursor.setFromParams(parameters["battleCursor"]);
-    var menuCursor = new PhileasCursorData();
-    menuCursor.setFromParams(parameters["menuCursor"]);
-    var titleCursor = new PhileasCursorData();
-    titleCursor.setFromParams(parameters["titleCursor"]);
+    function createBasicCursor(parameter, savedData) {
+        const cursor = new PhileasCursorData();
+        if (savedData) cursor.setFromJson(savedData);
+        else cursor.setFromParams(parameters[parameter]);
+        return cursor;
+    }
+
+    function restoreBasicCursors(contents = {}) {
+        defaultCursor = createBasicCursor("defaultCursor", contents.phileasDefaultCursor);
+        battleCursor = createBasicCursor("battleCursor", contents.phileasBattleCursor);
+        menuCursor = createBasicCursor("menuCursor", contents.phileasMenuCursor);
+        titleCursor = createBasicCursor("titleCursor", contents.phileasTitleCursor);
+    }
+
+    let defaultCursor, battleCursor, menuCursor, titleCursor;
+    restoreBasicCursors();
     var currentHidden = false;
     var currentClick = false;
     var currentCursor = new PhileasCursorData();
@@ -757,7 +768,7 @@
     if (keyboardHideKeyNumber != 0) {
         document.addEventListener("keydown", phileasCursorDownHandler);
     }
-    if (mouseHideKeyNumber != 0) {
+    if (Number.isInteger(mouseHideKeyNumber) && mouseHideKeyNumber >= 0) {
         document.addEventListener("mousedown", phileasCursorMouseDownHandler);
     }
 
@@ -796,6 +807,7 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
+        restoreBasicCursors();
         currentClick = false;
         if (hideAtStartup) hide();
         else show();
@@ -815,30 +827,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        defaultCursor = new PhileasCursorData();
-        if (contents.phileasDefaultCursor) {
-            defaultCursor.setFromJson(contents.phileasDefaultCursor);
-        } else {
-            defaultCursor.setFromParams(parameters["defaultCursor"]);
-        }
-        battleCursor = new PhileasCursorData();
-        if (contents.phileasBattleCursor) {
-            battleCursor.setFromJson(contents.phileasBattleCursor);
-        } else {
-            battleCursor.setFromParams(parameters["battleCursor"]);
-        }
-        menuCursor = new PhileasCursorData();
-        if (contents.phileasMenuCursor) {
-            menuCursor.setFromJson(contents.phileasMenuCursor);
-        } else {
-            menuCursor.setFromParams(parameters["menuCursor"]);
-        }
-        titleCursor = new PhileasCursorData();
-        if (contents.phileasTitleCursor) {
-            titleCursor.setFromJson(contents.phileasTitleCursor);
-        } else {
-            titleCursor.setFromParams(parameters["titleCursor"]);
-        }
+        restoreBasicCursors(contents);
 
         changeCursorToBasic();
         if (contents.phileasCursorHidden || false) {

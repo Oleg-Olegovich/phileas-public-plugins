@@ -6,10 +6,11 @@
 // 2025.July.28 Ver1.1.0 Added a mode for displaying a limited number of choices
 // 2025.November.08 Ver1.1.1 Refactoring
 // 2026.December.13 Ver1.1.2 Keep the speaker name and touch Cancel button visible
+// 2026.December.20 Ver1.1.3 Paginate text at the configured height and redraw the dimmed background when choices expand the window
 
 /*:
  * @target MZ
- * @plugindesc v1.1.2 Choices and number input windows in message window
+ * @plugindesc v1.1.3 Choices and number input windows in message window
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -57,7 +58,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.2 Окна выбора и ввода числа в окне сообщения
+ * @plugindesc v1.1.3 Окна выбора и ввода числа в окне сообщения
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -174,7 +175,11 @@
         const input = $gameMessage.isChoice() ? this._choiceListWindow : this._numberInputWindow;
         if (input) {
             const height = this.phileasInputTop(input.fittingHeight(1)) + input.windowHeight();
-            this.height = Math.min(this.phileasMessageHeightLimit(), Math.max(this.height, height));
+            const expandedHeight = Math.min(this.phileasMessageHeightLimit(), Math.max(this.height, height));
+            if (expandedHeight !== this.height) {
+                this.height = expandedHeight;
+                if (this._dimmerSprite?.visible) this.refreshDimmerBitmap();
+            }
         }
 
         this.updatePlacement();
@@ -219,7 +224,11 @@
 
     const Origin_Window_Message_startMessage = Window_Message.prototype.startMessage;
     Window_Message.prototype.startMessage = function() {
+        this.phileasApplyPendingMessageResize?.();
         this.height = this.phileasWindowHeight();
+        if (this.contents.width !== this.contentsWidth() || this.contents.height !== this.contentsHeight()) {
+            this.createContents();
+        }
         Origin_Window_Message_startMessage.call(this);
     };
 

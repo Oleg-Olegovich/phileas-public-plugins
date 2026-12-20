@@ -6,10 +6,11 @@
 // 2025.July.30 Ver1.1.0 Added Playlist Features
 // 2026.December.13 Ver1.1.1 Resume the active playlist after battle and continue to the next track
 // 2026.December.14 Ver1.1.2 Stop looping sound effects and release the active playlist when leaving a game
+// 2026.December.20 Ver1.1.3 Wait for the browser file index before starting directory playlists and apply default volume, pitch, and pan to script calls
 
 /*:
  * @target MZ
- * @plugindesc v1.1.2 Extends music and sound control
+ * @plugindesc v1.1.3 Extends music and sound control
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -312,7 +313,7 @@
  *              Default value - 0.
  * Description:
  *     Plays files from the specified audio/bgm/ subfolder one after the other.
- *     The Phileas_FileManager plugin is required to execute this command!
+ *     The Phileas_FileManager plugin is required. The event waits for the file index in browser builds.
  * 
  * Command:
  *     Stop the playlist
@@ -341,7 +342,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.2 Расширяет управление музыкой и звуками
+ * @plugindesc v1.1.3 Расширяет управление музыкой и звуками
  * @author Phileas
  * 
  * @command playLoopingSe
@@ -644,7 +645,7 @@
  *           Значение по умолчанию - 0.
  * Описание:
  *     Воспроизводит файлы из указанной подпапки audio/bgm/ друг за другом.
- *     Для выполнения этой команды необходим плагин Phileas_FileManager!
+ *     Требуется Phileas_FileManager. В браузере событие ждёт готовности списка файлов.
  * 
  * Команда:
  *     Остановить плейлист
@@ -754,7 +755,18 @@
         const volume = Number(params["volume"] || 100);
         const pitch = Number(params["pitch"] || 100);
         const pan = Number(params["pan"] || 0);
-        $gameSystem.launchPlaylistFromDir(dir, random, loop, volume, pitch, pan);
+        const pending = $gameSystem.launchPlaylistFromDir(dir, random, loop, volume, pitch, pan);
+        if (!pending) return;
+
+        if (this?.setWaitMode) {
+            directoryPlaylistCommands.set(this, pending);
+            this.setWaitMode("phileasDirectoryPlaylist");
+        }
+        pending.catch(error => {
+            console.error("Could not launch the directory playlist:", error);
+        }).finally(() => {
+            if (directoryPlaylistCommands.get(this) === pending) directoryPlaylistCommands.delete(this);
+        });
     }
 
     function stopPlaylistByCommand() {
@@ -766,6 +778,8 @@
 
     let loopingSeBuffer;
     let playlistBuffer;
+    const pendingDirectoryPlaylists = new WeakMap();
+    const directoryPlaylistCommands = new WeakMap();
 
     Game_System.prototype.playLoopingSe = function(name, volume = 100, pitch = 100, pan = 0) {
         this.stopPlayingLoopingSe();
@@ -810,7 +824,7 @@
         this._bgsModifierStep = (value - this._bgsModifier) / frames;
     };
 
-    Game_System.prototype.launchPlaylist = function(files, random, loop, volume, pitch, pan) {
+    Game_System.prototype.launchPlaylist = function(files, random, loop, volume = 100, pitch = 100, pan = 0) {
         this.stopPlaylist();
         files = files.filter(Boolean);
         if (files.length === 0) {
@@ -834,26 +848,42 @@
         this.launchPlaylistTrack();
     };
 
-    Game_System.prototype.launchPlaylistFromDir = function(dir, random, loop, volume, pitch, pan) {
-        const folder = dir.replace(/^audio\/bgm(?:\/|$)/, "").replace(/\/+$/, "");
-        const prefix = folder ? folder + "/" : "";
-        const extension = AudioManager.audioFileExt();
-        const encrypted = Utils.hasEncryptedAudio();
-        const extensions = encrypted ? [extension + "_"] : [extension];
-        if (encrypted && !Utils.isNwjs()) extensions.push(extension);
-        const tracks = new Set();
-        for (const file of Phileas_FileManager.getFilesInDirectory(dir)) {
-            const suffix = extensions.find(value => file.endsWith(value));
-            if (suffix) tracks.add(prefix + file.slice(0, -suffix.length));
-        }
-        const files = [...tracks];
+    Game_System.prototype.launchPlaylistFromDir = function(dir, random, loop, volume = 100, pitch = 100, pan = 0) {
+        const fileManager = globalThis.Phileas_FileManager;
+        if (!fileManager) throw new Error("Directory playlists require Phileas_FileManager.");
 
-        if (files.length > 0) {
-            this.launchPlaylist(files, random, loop, volume, pitch, pan);
+        const launch = () => {
+            const folder = dir.replace(/^audio\/bgm(?:\/|$)/, "").replace(/\/+$/, "");
+            const prefix = folder ? folder + "/" : "";
+            const extension = AudioManager.audioFileExt();
+            const encrypted = Utils.hasEncryptedAudio();
+            const extensions = encrypted ? [extension + "_"] : [extension];
+            if (encrypted && !Utils.isNwjs()) extensions.push(extension);
+            const tracks = new Set();
+            for (const file of fileManager.getFilesInDirectory(dir)) {
+                const suffix = extensions.find(value => file.endsWith(value));
+                if (suffix) tracks.add(prefix + file.slice(0, -suffix.length));
+            }
+            if (tracks.size > 0) this.launchPlaylist([...tracks], random, loop, volume, pitch, pan);
+        };
+
+        if (Utils.isNwjs() || fileManager.cacheLoaded || !fileManager.cacheReady) {
+            pendingDirectoryPlaylists.delete(this);
+            launch();
+            return;
         }
+
+        const pending = fileManager.cacheReady.then(() => {
+            if (pendingDirectoryPlaylists.get(this) !== pending) return;
+            pendingDirectoryPlaylists.delete(this);
+            if (this === $gameSystem) launch();
+        });
+        pendingDirectoryPlaylists.set(this, pending);
+        return pending;
     };
 
     Game_System.prototype.stopPlaylist = function() {
+        pendingDirectoryPlaylists.delete(this);
         if (!this._playlist) {
             return;
         }
@@ -1018,6 +1048,15 @@
 
 //-----------------------------------------------------------------------------
 // Modified code
+
+    const Origin_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasDirectoryPlaylist") {
+            if (directoryPlaylistCommands.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Origin_Game_Interpreter_updateWaitMode.call(this);
+    };
 
     function initModifiers(system) {
         system._bgmModifier ??= 1;

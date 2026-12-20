@@ -19,10 +19,11 @@
 //                        Added "Blur the background" and "Background Opacity" options
 // 2026.December.13 Ver1.3.6 Fix grid navigation, input limits, and keyboard cleanup
 // 2026.December.14 Ver1.3.7 Accept empty variable input when allowed and reject inconsistent length bounds
+// 2026.December.20 Ver1.3.8 Apply the space restriction to the actual space key and preserve unchanged localized names
 
 /*:
  * @target MZ
- * @plugindesc v1.3.7 Input window for names and variable values
+ * @plugindesc v1.3.8 Input window for names and variable values
  * @author Phileas
  *
  * @command nameInput
@@ -122,7 +123,8 @@
  * 
  * @arg widthPadding
  * @text Width padding
- * @number 0
+ * @type number
+ * @default 0
  * @desc The value is added to the width of the windows
  * 
  * @arg backgroundBlur
@@ -227,7 +229,8 @@
  * 
  * @arg widthPadding
  * @text Width padding
- * @number 0
+ * @type number
+ * @default 0
  * @desc The value is added to the width of the windows
  * 
  * @arg backgroundBlur
@@ -277,7 +280,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.7 Окно ввода имён и значений переменных
+ * @plugindesc v1.3.8 Окно ввода имён и значений переменных
  * @author Phileas
  *
  * @command nameInput
@@ -377,7 +380,8 @@
  * 
  * @arg widthPadding
  * @text Отступ по ширине
- * @number 0
+ * @type number
+ * @default 0
  * @desc Значение прибавляется к ширине окон
  * 
  * @arg backgroundBlur
@@ -482,7 +486,8 @@
  * 
  * @arg widthPadding
  * @text Отступ по ширине
- * @number 0
+ * @type number
+ * @default 0
  * @desc Значение прибавляется к ширине окон
  * 
  * @arg backgroundBlur
@@ -879,7 +884,8 @@ Scene_PhileasInput.prototype.switchWindows = function() {
 };
 
 Scene_PhileasInput.prototype.onInputOk = function() {
-    let value = this._windows[this._keyMapId].editWindow.name();
+    const edit = this._windows[this._keyMapId].editWindow;
+    let value = edit.name();
     if (this._firstIsUpper) {
         value = value.charAt(0).toUpperCase() + value.slice(1);
     }
@@ -891,7 +897,8 @@ Scene_PhileasInput.prototype.onInputOk = function() {
 
         $gameVariables.setValue(this._variableId, value);
     } else {
-        this._actor.setName(value);
+        const unchanged = edit.name() === edit._defaultName;
+        this._actor.setName(unchanged && edit._originalActorName !== undefined ? edit._originalActorName : value);
     }
 
     this.processExit();
@@ -1176,8 +1183,8 @@ Window_PhileasInput.prototype.isBackspace = function() {
 };
 
 Window_PhileasInput.prototype.isSpace = function() {
-    return this._index + 4 == this._table.length;
-}
+    return this._table[this._index] === SPACE_CHAR;
+};
 
 Window_PhileasInput.prototype.processOk = function() {
     if (this.character()) {
@@ -1247,13 +1254,17 @@ Window_PhileasEdit.prototype.initialize = function(rect, showFace, language) {
 Window_PhileasEdit.prototype.setup = function(actor, variableId, maxLength, clear) {
     this._actor = actor;
     this._maxLength = maxLength;
+    this._originalActorName = undefined;
     if (clear === true) {
         this._name = "";
     } else if (actor == undefined) {
         const value = $gameVariables._data[variableId] === "" ? "" : $gameVariables.value(variableId);
         this._name = String(value).slice(0, this._maxLength);
     } else {
-        this._name = actor.name().slice(0, this._maxLength);
+        const name = actor.name();
+        const localized = globalThis.Phileas_LanguageLocalization?.getText(name) ?? name;
+        this._name = localized.slice(0, this._maxLength);
+        if (localized !== name) this._originalActorName = name;
     }
 
     this._index = this._name.length;

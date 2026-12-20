@@ -8,10 +8,11 @@
 // 2026.December.14 Ver1.1.2 Preserve the save slot and running game when a Global Data write fails
 // 2026.December.14 Ver1.1.3 Capture numbered and named saves at the same time as Global Data
 // 2026.December.17 Ver1.1.4 Queue numbered plugin saves with stock saves to keep the catalog consistent when a write fails
+// 2026.December.20 Ver1.1.5 Reject unsafe saves during pending input and prevent saving or loading from battle
 
 /*:
  * @target MZ
- * @plugindesc v1.1.4 Extends save control
+ * @plugindesc v1.1.5 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -45,6 +46,8 @@
  * 
  * This plugin extends save control.
  * You can use plugin commands or scripts.
+ * Saving and loading are unavailable during battle. During dialogue, saving
+ * requires Open Menu Plus to preserve the message and any pending choice.
  * 
  * The plugin settings are saved to a save file
  * and restored when the game is loaded from this file.
@@ -127,7 +130,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.4 Расширяет управление сохранениями
+ * @plugindesc v1.1.5 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -161,6 +164,8 @@
  * 
  * Плагин расширяет управление сохранениями.
  * Вы можете использовать команды плагина или скрипты.
+ * Во время боя сохранение и загрузка недоступны. Для сохранения во время
+ * диалога требуется Open Menu Plus, который восстанавливает сообщение и выбор.
  * 
  * Настройки плагина сохраняются в файл сохранения
  * и восстанавливаются при загрузке игры из этого файла.
@@ -347,6 +352,17 @@
         }
     }
 
+    function isBattleActive() {
+        return $gameParty?.inBattle() || SceneManager._scene instanceof Scene_Battle ||
+            SceneManager.isNextScene(Scene_Battle);
+    }
+
+    function canSaveMessageState() {
+        if (!$gameMessage.isBusy()) return true;
+        if (!$gameTemp.getChoicesInterpreter) return false;
+        return !$gameMessage.isChoice() || !!$gameTemp.getChoicesInterpreter();
+    }
+
     function rememberGlobalData() {
         return globalThis.GlobalDataManager?.saveData();
     }
@@ -375,33 +391,39 @@
 
     Game_System.prototype.saveGame = async function(file) {
         assertSaveName(file);
+        const canSave = () => this === $gameSystem && !isBattleActive() && canSaveMessageState();
+        if (!canSave()) return false;
+
         const slot = DataManager.saveManagerTryGetSavefileId(file);
-        if (this !== $gameSystem) return;
         const globals = globalThis.GlobalDataManager;
         const files = globalThis.Phileas_FileManager;
+        const beforeSave = () => {
+            if (!canSave()) throw new Error("The current game state cannot be saved.");
+            this.onBeforeSave();
+        };
         if (slot !== null) {
             if (files?.queueSaveOperation && (!files.supportsSavePreparation || (globals && !globals.saveSlot))) {
-                this.onBeforeSave();
+                beforeSave();
                 return DataManager.saveGame(slot);
             }
-            return DataManager.saveGame(slot, () => this.onBeforeSave());
+            return DataManager.saveGame(slot, beforeSave);
         }
 
         return DataManager.phileasQueueSaveOperation(async () => {
-            if (this !== $gameSystem) return;
+            if (!canSave()) return false;
             this.onBeforeSave();
             if (globals?.saveSlot) return globals.saveSlot(file);
             const contents = DataManager.makeSaveContents();
             const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
             if (globals) await rememberGlobalData();
-            if (this !== $gameSystem) return;
+            if (this !== $gameSystem) return false;
             await StorageManager.saveObject(file, snapshot);
             return 0;
         });
     };
 
     Game_System.prototype.loadGame = async function(file) {
-        await DataManager.executeSaveManagerLoad(file, this);
+        return DataManager.executeSaveManagerLoad(file, this);
     };
 
 
@@ -444,7 +466,9 @@
             waiting.add(interpreter);
             interpreter.setWaitMode("phileasSaveManager");
         }
-        operation.catch(error => {
+        operation.then(result => {
+            if (result === false) SoundManager.playBuzzer();
+        }).catch(error => {
             console.error("Save Manager operation failed:", error);
             SoundManager.playBuzzer();
         }).finally(() => {
@@ -535,11 +559,18 @@
     };
 
     DataManager.executeSaveManagerLoad = async function(saveName, system) {
+        const activeSystem = $gameSystem;
+        const canLoad = () => activeSystem === $gameSystem &&
+            (!system || system === activeSystem) && !isBattleActive();
+        if (!canLoad()) return false;
+
         assertSaveName(saveName);
         return this.phileasQueueSaveOperation(async () => {
-            if (system && system !== $gameSystem) return;
+            if (!canLoad()) return false;
             const contents = await StorageManager.loadObject(saveName);
+            if (!canLoad()) return false;
             await rememberGlobalData();
+            if (!canLoad()) return false;
             this.phileasRestoreSaveContents(contents);
             if (system) this.onSaveManagerLoadSuccess();
             return 0;

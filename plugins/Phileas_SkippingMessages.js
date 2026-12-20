@@ -18,10 +18,11 @@
 //                       Data about seen text is saved more often
 // 2026.December.14 Ver1.4.4 Honor Action Button Settings in either order and reset skip flags on New Game and load
 // 2026.December.17 Ver1.4.5 Keep event commands running while skipping to input and show skip buttons during dialogue
+// 2026.December.20 Ver1.4.6 Remove obsolete key bindings, restore the active dialogue owner, and identify seen battle messages by troop and page
 
 /*:
  * @target MZ
- * @plugindesc v1.4.5 The plugin allows to skip messages by pressing any key
+ * @plugindesc v1.4.6 The plugin allows to skip messages by pressing any key
  * @author Phileas
  * 
  * 
@@ -277,7 +278,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.4.5 Плагин позволяет пропускать сообщения нажатием любой клавиши
+ * @plugindesc v1.4.6 Плагин позволяет пропускать сообщения нажатием любой клавиши
  * @author Phileas
  * 
  * 
@@ -547,6 +548,8 @@
 
     const $parameters = PluginManager.parameters("Phileas_SkippingMessages");
     let $skipKeyName = null;
+    let $ownedSkipKeyCode = null;
+    let $skipFlag = false;
     let $skipToChoicesKeyCode = null;
     setSkipKey($parameters["defaultSkipKey"], $parameters["defaultSkipKeyCode"]);
     setSkipToChoicesKey($parameters["defaultSkipToChoicesKey"], $parameters["defaultSkipToChoicesKeyCode"]);
@@ -572,7 +575,6 @@
     let $skipEnabled = true;
     let $fastForwardEnabled = true;
 
-    let $skipFlag = false;
     let $isFastMode = false;
     let $skipUnseenOn = false;
 
@@ -584,8 +586,6 @@
     let $seenCashLoad;
     let $seenCashSave = Promise.resolve();
     const commonEventIdByList = new WeakMap();
-
-    setSkipOnCancel();
 
 
 //-----------------------------------------------------------------------------
@@ -645,17 +645,23 @@
         name = String(name || "control");
         code = Number(code || "0");
 
+        const action = "phileasFastForward";
+        if ($ownedSkipKeyCode !== null && Input.keyMapper[$ownedSkipKeyCode] === action) {
+            delete Input.keyMapper[$ownedSkipKeyCode];
+            delete Input._currentState[action];
+        }
+        $ownedSkipKeyCode = null;
+
         if (code === 0) {
             $skipKeyName = name;
+        } else if (Input.keyMapper[code]) {
+            $skipKeyName = Input.keyMapper[code];
         } else {
-            if (Input.keyMapper[code]) {
-                $skipKeyName = Input.keyMapper[code];
-            } else {
-                $skipKeyName = "phileasFastForward";
-                Input.keyMapper[code] = $skipKeyName;
-            }
+            $skipKeyName = action;
+            Input.keyMapper[code] = action;
+            $ownedSkipKeyCode = code;
         }
-        
+
         setSkipOnCancel();
     }
 
@@ -681,6 +687,7 @@
     
     function setSkipOnCancel() {
         if ($skipKeyName !== "escape") {
+            $skipFlag = false;
             document.removeEventListener("mousedown", skippingMouseDownHandler);
             document.removeEventListener("mouseup", skippingMouseUpHandler);
             return;
@@ -780,25 +787,23 @@
         const info = this._eventSourceInfo;
         const textCommandIndex = this._index;
 
-        if (!info) {
-            return `unknown:text:${textCommandIndex}`;
-        }
-
-        if (info.type === "map") {
+        if (info?.type === "map") {
             return `map:${info.mapId}:event:${info.eventId}:page:${info.pageIndex}:text:${textCommandIndex}`;
         }
 
-        if (info.type === "common") {
+        if (info?.type === "common") {
             return `common:${info.commonEventId}:text:${textCommandIndex}`;
         }
 
-        return `unknown:text:${textCommandIndex}`;
+        if (info?.type === "troop") {
+            return `troop:${info.troopId}:page:${info.pageIndex}:text:${textCommandIndex}`;
+        }
+
+        return null;
     };
 
     Game_Interpreter.prototype._phileasResolveEventSourceInfo = function(list, eventId) {
-        if (!list) {
-            return { type: "unknown" };
-        }
+        if (!list) return null;
 
         let commonEventId = commonEventIdByList.get(list);
         if (!commonEventId) {
@@ -815,16 +820,20 @@
             };
         }
 
-        if (eventId > 0) {
-            return {
-                type: "map",
-                mapId: this._mapId || ($gameMap ? $gameMap.mapId() : 0),
-                eventId,
-                pageIndex: this._phileasFindPageIndexByList(eventId, list)
-            };
+        const troop = $gameTroop?.troop();
+        const troopPage = troop?.pages?.findIndex(page => page?.list === list) ?? -1;
+        if (troopPage >= 0) {
+            return { type: "troop", troopId: troop.id, pageIndex: troopPage };
         }
 
-        return { type: "unknown" };
+        if (eventId > 0) {
+            const pageIndex = this._phileasFindPageIndexByList(eventId, list);
+            if (pageIndex >= 0) {
+                return { type: "map", mapId: this._mapId || $gameMap.mapId(), eventId, pageIndex };
+            }
+        }
+
+        return null;
     };
 
     Game_Interpreter.prototype._phileasFindPageIndexByList = function(eventId, list) {
@@ -898,14 +907,7 @@
 // Windows
 
     Window_Message.prototype.phileasGetTag = function() {
-        const uid = $gameMessage.messageUid();
-
-        if (!uid) {
-            console.warn("Phileas_SkippingMessages: the message UID is null");
-            return null;
-        }
-
-        return uid;
+        return $gameMessage.messageUid?.() ?? null;
     };
 
 
@@ -962,11 +964,38 @@
 //-----------------------------------------------------------------------------
 // Objects
 
+    function setMessageInterpreter(interpreter) {
+        if ($messageInterpreter) delete $messageInterpreter._phileasOwnsMessage;
+        $messageInterpreter = interpreter;
+        if (interpreter) interpreter._phileasOwnsMessage = true;
+    }
+
+    function findRestoredMessageInterpreter() {
+        const roots = [
+            $gameMap._interpreter,
+            ...$gameMap.events().map(event => event._interpreter),
+            ...$gameMap._commonEvents.map(event => event._interpreter)
+        ];
+        const waiting = [];
+        for (const root of roots) {
+            for (let interpreter = root; interpreter; interpreter = interpreter._childInterpreter) {
+                if (interpreter.isRunning() && interpreter._waitMode === "message") waiting.push(interpreter);
+            }
+        }
+        const owners = waiting.filter(interpreter => interpreter._phileasOwnsMessage);
+        if (owners.length === 1) return owners[0];
+        // An older save can identify the owner when only one interpreter is waiting.
+        return waiting.length === 1 ? waiting[0] : null;
+    }
+
     function startSkippingToInput() {
         const scene = SceneManager._scene;
         if ($skipEnabled && $fastForwardEnabled && $gameMessage?.hasText() &&
             scene instanceof Scene_Message && scene._messageWindow &&
             !scene._messageWindow.isAnySubWindowActive()) {
+            if (!$messageInterpreter && scene instanceof Scene_Map) {
+                setMessageInterpreter(findRestoredMessageInterpreter());
+            }
             $skipToInputInterpreter = $messageInterpreter;
         }
     }
@@ -983,7 +1012,7 @@
         const uid = $skipUnseenFeatureEnabled ? this.makeCurrentShowTextUid() : null;
         const started = Game_Interpreter_command101.call(this, params);
         if (started) {
-            $messageInterpreter = this;
+            setMessageInterpreter(this);
             if ($skipUnseenFeatureEnabled) {
                 this._currentShowTextUid = uid;
                 $gameMessage._messageUid = uid;
@@ -1090,7 +1119,7 @@
         const hasMorePages = $gameMessage._nextTexts?.length > 0;
         if ($skipUnseenFeatureEnabled && !hasMorePages) addSeenCash(this.phileasGetTag());
         Original_terminateMessage.call(this);
-        if (!hasMorePages) $messageInterpreter = null;
+        if (!hasMorePages) setMessageInterpreter(null);
     };
 
     const Original_updateShowFast = Window_Message.prototype.updateShowFast;

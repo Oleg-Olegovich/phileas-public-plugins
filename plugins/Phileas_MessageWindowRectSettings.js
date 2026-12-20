@@ -11,10 +11,11 @@
 // 2026.December.14 Ver1.3.1 Allow negative horizontal offsets and use a separate default value
 // 2026.December.14 Ver1.3.2 Preserve legacy offsets and active dialogue, and store window settings per save
 // 2026.December.17 Ver1.3.3 Apply pending message window sizes before wrapping and correct the English color struct annotation
+// 2026.December.20 Ver1.3.4 Keep embedded choices aligned in either plugin order and document both dimmer color commands
 
 /*:
  * @target MZ
- * @plugindesc v1.3.3 Customization of the size and position of message and choice lists windows
+ * @plugindesc v1.3.4 Customization of the size and position of message and choice lists windows
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -139,7 +140,7 @@
  * or greater than the default value, then the default value is set.
  * 
  * [Plugin commands]
- * The plugin provides 4 commands:
+ * The plugin provides 6 commands:
  * 0) Change the message window - sets the width, height, horizontal 
  *     offset, and Y for subsequent message windows. 
  *     If Y is set, the position setting in the editor is ignored.
@@ -148,6 +149,8 @@
  * 1) Default message window - sets all settings to default values (from plugin parameters).
  * 2) Change the choice list - changes the position of all subsequent choice list windows.
  * 3) Default choice list - sets all settings to default values.
+ * 4) Set dimmer window colors - sets both colors of the dimmed background.
+ * 5) Default dimmer window colors - restores the default dimmed background colors.
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
@@ -169,7 +172,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.3.3 Кастомизация размера и положения окон сообщений и списков выбора
+ * @plugindesc v1.3.4 Кастомизация размера и положения окон сообщений и списков выбора
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -294,7 +297,7 @@
  * или больше значения по умолчанию, то устанавливается значение по умолчанию.
  * 
  * [Команды плагина]
- * Плагин предоставляет 4 команды:
+ * Плагин предоставляет 6 команд:
  * 0) Изменить окно сообщения - устанавливает ширину, высоту, горизонтальное
  * смещение и Y для последующих окон сообщений.
  * Если задано значение Y, настройка положения в редакторе игнорируется.
@@ -303,6 +306,8 @@
  * 1) Окно сообщения по умолчанию - устанавливает все настройки на значения по умолчанию (из параметров плагина).
  * 2) Изменить список выбора - изменяет положение всех последующих окон списка выбора.
  * 3) Список выбора по умолчанию - устанавливает все настройки на значения по умолчанию.
+ * 4) Изменить цвета затемнённого фона - задаёт оба цвета затемнённого фона.
+ * 5) Цвета затемнённого фона по умолчанию - восстанавливает стандартные цвета фона.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
  * Boosty: https://boosty.to/phileas
@@ -571,23 +576,27 @@
     const Origin_updatePlacement = Window_ChoiceList.prototype.updatePlacement;
     Window_ChoiceList.prototype.updatePlacement = function() {
         Origin_updatePlacement.call(this);
-        
+
+        const message = this._messageWindow;
+        const embedded = this.phileasIsInnerMessage?.();
+        // Embedded windows are children of the scene. The command uses window-layer coordinates.
+        const layer = message.parent;
+        const movedToScene = embedded && layer && this.parent === layer.parent;
         if (settings.choiceX > -1) {
-            this.x = settings.choiceX;
-        }
-        else {
+            this.x = settings.choiceX + (movedToScene ? layer.x : 0);
+        } else if (!embedded) {
             const positionType = $gameMessage.choicePositionType();
             if (positionType === 1) {
                 this.x = (Graphics.boxWidth - this.windowWidth()) / 2;
             } else if (positionType === 2) {
-                this.x =  this._messageWindow.x + this._messageWindow.width - this.windowWidth();
+                this.x = message.x + message.width - this.windowWidth();
             } else {
-                this.x =  this._messageWindow.x;
+                this.x = message.x;
             }
         }
-        
+
         if (settings.choiceY > -1) {
-            this.y = settings.choiceY;
+            this.y = settings.choiceY + (movedToScene ? layer.y : 0);
         }
     };
 

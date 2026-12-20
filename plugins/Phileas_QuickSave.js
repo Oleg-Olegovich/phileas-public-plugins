@@ -9,10 +9,11 @@
 // 2026.December.14 Ver1.1.3 Wait for Global Data before replacing a named quick save or loading a game
 // 2026.December.14 Ver1.1.4 Capture numbered and named quick saves at the same time as Global Data
 // 2026.December.17 Ver1.1.5 Queue numbered quick saves with standard saves and require message state support to save during dialogue
+// 2026.December.20 Ver1.1.6 Guard regular saves during pending input and block quick loading during battle
 
 /*:
  * @target MZ
- * @plugindesc v1.1.5 Quick save&load
+ * @plugindesc v1.1.6 Quick save&load
  * @author Phileas
  * 
  * 
@@ -194,6 +195,8 @@
  *    Saving with the buttons or hotkeys is available on the map when saving is enabled.
  *    Finish the current message or choice before quick saving unless Open Menu Plus
  *    is handling the message state.
+ *    The regular Save button and hotkey follow the same rule during messages.
+ *    Quick loading is unavailable during battle.
  * 4) Similarly, you can configure the buttons and keys for regular saving and loading.
  *    These open the standard file selection screen from the map.
  *    Load shortcuts are suspended while the Simple Input Window is active.
@@ -219,7 +222,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.5 Быстрое сохранение и загрузка
+ * @plugindesc v1.1.6 Быстрое сохранение и загрузка
  * @author Phileas
  * 
  * 
@@ -400,6 +403,8 @@
  *    Кнопки и клавиши сохранения работают на карте, когда сохранение разрешено.
  *    Завершите диалог или выбор перед быстрым сохранением. Во время диалога
  *    быстрое сохранение доступно, если Open Menu Plus сохраняет состояние окна.
+ *    Это правило действует и для обычного сохранения с карты.
+ *    Быстрая загрузка недоступна во время боя.
  * 4) Аналогично можно настроить кнопки и клавиши обычного сохранения и загрузки.
  *    Они открывают стандартное окно выбора файла с карты.
  *    Горячие клавиши загрузки отключены на время ввода в Simple Input Window.
@@ -561,9 +566,15 @@
         return !$gameMessage.isChoice() || !!$gameTemp.getChoicesInterpreter();
     }
 
+    function isBattleActive() {
+        return $gameParty?.inBattle() || SceneManager._scene instanceof Scene_Battle ||
+            SceneManager.isNextScene(Scene_Battle);
+    }
+
     function canSaveOnMap() {
         const scene = SceneManager._scene;
-        return scene instanceof Scene_Map && scene.isActive() && $gameSystem.isSaveEnabled();
+        return scene instanceof Scene_Map && scene.isActive() && !isBattleActive() &&
+            $gameSystem.isSaveEnabled() && canSaveMessageState();
     }
 
     function assertSaveName(name) {
@@ -590,7 +601,7 @@
     };
 
     DataManager.quickSave = function() {
-        if (!canSaveOnMap() || !canSaveMessageState() || quickLoadInProgress || quickSaveInProgress) {
+        if (!canSaveOnMap() || quickLoadInProgress || quickSaveInProgress) {
             return quickSaveInProgress;
         }
 
@@ -601,7 +612,9 @@
             const globals = globalThis.GlobalDataManager;
             const files = globalThis.Phileas_FileManager;
             const beforeSave = () => {
-                if (!canSaveMessageState()) throw new Error("Finish the current message before saving.");
+                if (system !== $gameSystem || !canSaveOnMap()) {
+                    throw new Error("Quick save is unavailable in the current game state.");
+                }
                 system.onBeforeSave();
             };
 
@@ -614,7 +627,6 @@
                 }
             } else {
                 const saved = await this.phileasQueueSaveOperation(async () => {
-                    if (system !== $gameSystem || !canSaveMessageState()) return false;
                     beforeSave();
                     if (globals?.saveSlot) {
                         await globals.saveSlot($saveFileName);
@@ -643,7 +655,7 @@
     DataManager.quickLoad = function() {
         if (!quickLoadInProgress) {
             quickLoadInProgress = this.executeQuickLoad()
-                .then(() => this.onQuickLoadSuccess())
+                .then(result => result === false ? SoundManager.playBuzzer() : this.onQuickLoadSuccess())
                 .catch(error => this.onQuickLoadFailure(error))
                 .finally(() => { quickLoadInProgress = null; });
         }
@@ -651,13 +663,20 @@
     };
 
     DataManager.executeQuickLoad = async function() {
+        const system = $gameSystem;
+        const canLoad = () => system === $gameSystem && !isBattleActive();
+        if (!canLoad()) return false;
+
         assertSaveName($saveFileName);
         if (quickSaveInProgress) await quickSaveInProgress;
         return this.phileasQueueSaveOperation(async () => {
+            if (!canLoad()) return false;
             const contents = await StorageManager.loadObject($saveFileName);
+            if (!canLoad()) return false;
             if (SceneManager._scene instanceof Scene_Map || SceneManager._stack?.includes(Scene_Map)) {
                 await rememberGlobalData();
             }
+            if (!canLoad()) return false;
             this.phileasRestoreSaveContents(contents);
             return 0;
         });

@@ -411,7 +411,9 @@ module.exports = function register(test) {
         const scene = testMapScene();
         for (const [id, x, note] of [[1, 4, "<CursorPicture:Fixture>"], [2, 5, ""]]) {
             $dataMap.events[id] = { id, x, y: 4, note, pages: [] };
-            $gameMap._events[id] = new Game_Event(1, id);
+            const event = $gameMap._events[id] = new Game_Event(1, id);
+            $dataMap.events[id].pages.push({ list: [eventCommand(0)] });
+            event._pageIndex = 0;
         }
         const moveOver = x => scene.phileasCheckEventCursors(
             $gameMap.adjustX(x) * 48 + 1, $gameMap.adjustY(4) * 48 + 1

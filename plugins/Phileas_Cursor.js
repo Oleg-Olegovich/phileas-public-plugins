@@ -21,10 +21,11 @@
 // 2026.December.14 Ver1.3.11 Preload cursors without replacing map data and guard unavailable gamepad states
 // 2026.December.14 Ver1.3.12 Apply cursor changes immediately, handle sparse event IDs, and avoid parallel animation callbacks
 // 2026.December.17 Ver1.3.13 Reset cursor visibility on New Game, restore the basic cursor over plain events, and decode encrypted cursor images
+// 2026.December.20 Ver1.3.14 Skip inactive event pages, restore event trigger flags, reset cursor settings on New Game, and fix left-button and offset settings
 
 /*:
  * @target MZ
- * @plugindesc v1.3.13 Advanced cursor configuration
+ * @plugindesc v1.3.14 Advanced cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -288,14 +289,14 @@
  *
  * @param CursorXOffset
  * @text X offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The horizontal offset of the click point from the upper-left corner in pixels
  *
  * @param CursorYOffset
  * @text Y offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The vertical offset of the click point from the upper-left corner in pixels
@@ -329,14 +330,14 @@
  *
  * @param CursorXOffset
  * @text X offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The horizontal offset of the click point from the upper-left corner in pixels
  *
  * @param CursorYOffset
  * @text Y offset
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc The vertical offset of the click point from the upper-left corner in pixels
@@ -368,7 +369,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.13 Расширенная конфигурация курсора
+ * @plugindesc v1.3.14 Расширенная конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -633,14 +634,14 @@
  *
  * @param CursorXOffset
  * @text Смещение по X
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по горизонтали от верхнего левого угла в пикселях
  *
  * @param CursorYOffset
  * @text Смещение по Y
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по вертикали от верхнего левого угла в пикселях
@@ -674,14 +675,14 @@
  *
  * @param CursorXOffset
  * @text Смещение по X
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по горизонтали от верхнего левого угла в пикселях
  *
  * @param CursorYOffset
  * @text Смещение по Y
- * @number
+ * @type number
  * @default 0
  * @min 0
  * @desc Отступ точки клика по вертикали от верхнего левого угла в пикселях
@@ -802,6 +803,10 @@
     PhileasEventCursorData.prototype = Object.create(PhileasCursorData.prototype);
     PhileasEventCursorData.prototype.constructor = PhileasEventCursorData;
 
+    function readEventCursorFlag(value) {
+        return value === true || value === "true";
+    }
+
     PhileasEventCursorData.prototype.setFromNote = function(note) {
         const meta = getMeta(note);
         if (meta == undefined) {
@@ -819,8 +824,8 @@
         this.CursorYOffset = Number(this.CursorYOffset);
         this.CursorFramesNumber = Number(this.CursorFramesNumber);
         this.CursorClickFramesNumber = Number(this.CursorClickFramesNumber);
-        this.CursorStartOnClick = this.CursorStartOnClick != undefined;
-        this.CursorStartOnHover = this.CursorStartOnHover != undefined;
+        this.CursorStartOnClick = readEventCursorFlag(meta.CursorStartOnClick);
+        this.CursorStartOnHover = readEventCursorFlag(meta.CursorStartOnHover);
     };
 
     PhileasEventCursorData.prototype.setFromJson = function(params) {
@@ -834,8 +839,8 @@
         this.CursorYOffset = Number(params["CursorYOffset"]);
         this.CursorFramesNumber = Number(params["CursorFramesNumber"]);
         this.CursorClickFramesNumber = Number(params["CursorClickFramesNumber"]);
-        this.CursorStartOnClick = params["CursorStartOnClick"] == "true";
-        this.CursorStartOnHover = params["CursorStartOnHover"] == "true";
+        this.CursorStartOnClick = readEventCursorFlag(params.CursorStartOnClick);
+        this.CursorStartOnHover = readEventCursorFlag(params.CursorStartOnHover);
     }
 
     PhileasEventCursorData.prototype.setFromParams = function(params) {
@@ -888,14 +893,22 @@
     var commonEventsPreload = parameters["commonEventsPreload"] == "true";
     var isFrozenDefault = parameters["isFrozenDefault"] == "true";
 
-    var defaultCursor = new PhileasCursorData();
-    defaultCursor.setFromParams(parameters["defaultCursor"]);
-    var battleCursor = new PhileasCursorData();
-    battleCursor.setFromParams(parameters["battleCursor"]);
-    var menuCursor = new PhileasCursorData();
-    menuCursor.setFromParams(parameters["menuCursor"]);
-    var titleCursor = new PhileasCursorData();
-    titleCursor.setFromParams(parameters["titleCursor"]);
+    function createBasicCursor(parameter, savedData) {
+        const cursor = new PhileasCursorData();
+        if (savedData) cursor.setFromJson(savedData);
+        else cursor.setFromParams(parameters[parameter]);
+        return cursor;
+    }
+
+    function restoreBasicCursors(contents = {}) {
+        defaultCursor = createBasicCursor("defaultCursor", contents.phileasDefaultCursor);
+        battleCursor = createBasicCursor("battleCursor", contents.phileasBattleCursor);
+        menuCursor = createBasicCursor("menuCursor", contents.phileasMenuCursor);
+        titleCursor = createBasicCursor("titleCursor", contents.phileasTitleCursor);
+    }
+
+    let defaultCursor, battleCursor, menuCursor, titleCursor;
+    restoreBasicCursors();
     var eventCursorsEnabled = true;
     var currentHidden = false;
     var currentClick = false;
@@ -1290,7 +1303,7 @@
     if (keyboardHideKeyNumber != 0) {
         document.addEventListener("keydown", phileasCursorDownHandler);
     }
-    if (mouseHideKeyNumber != 0) {
+    if (Number.isInteger(mouseHideKeyNumber) && mouseHideKeyNumber >= 0) {
         document.addEventListener("mousedown", phileasCursorMouseDownHandler);
     }
 
@@ -1351,7 +1364,7 @@
 
         let eventCursor = null;
         for (let i = 0; i < events.length; ++i) {
-            if (events[i]._erased) continue;
+            if (events[i]._erased || !events[i].page()) continue;
             let cursorData = events[i].phileasCursorData;
 
             if (cursorData == undefined) {
@@ -1387,7 +1400,7 @@
         const events = $gameMap.eventsXy(mapX, mapY);
 
         for (let i = 0; i < events.length; ++i) {
-            if (events[i]._erased) continue;
+            if (events[i]._erased || !events[i].page()) continue;
 
             const cursorData = events[i].phileasCursorData;
             if (cursorData?.CursorStartOnClick) {
@@ -1420,6 +1433,9 @@
     const Origin_setupNewGame = DataManager.setupNewGame;
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
+        restoreBasicCursors();
+        eventCursorsEnabled = true;
+        phileasGlobalEventCursorData = {};
         currentClick = false;
         isFrozen = isFrozenDefault;
         currentFrame = currentClickFrame = 0;
@@ -1444,30 +1460,7 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        defaultCursor = new PhileasCursorData();
-        if (contents.phileasDefaultCursor) {
-            defaultCursor.setFromJson(contents.phileasDefaultCursor);
-        } else {
-            defaultCursor.setFromParams(parameters["defaultCursor"]);
-        }
-        battleCursor = new PhileasCursorData();
-        if (contents.phileasBattleCursor) {
-            battleCursor.setFromJson(contents.phileasBattleCursor);
-        } else {
-            battleCursor.setFromParams(parameters["battleCursor"]);
-        }
-        menuCursor = new PhileasCursorData();
-        if (contents.phileasMenuCursor) {
-            menuCursor.setFromJson(contents.phileasMenuCursor);
-        } else {
-            menuCursor.setFromParams(parameters["menuCursor"]);
-        }
-        titleCursor = new PhileasCursorData();
-        if (contents.phileasTitleCursor) {
-            titleCursor.setFromJson(contents.phileasTitleCursor);
-        } else {
-            titleCursor.setFromParams(parameters["titleCursor"]);
-        }
+        restoreBasicCursors(contents);
         isFrozen = contents.phileasCursorIsFrozen ?? isFrozenDefault;
         phileasGlobalEventCursorData = {};
         const data = contents.phileasGlobalEventCursorData || {};

@@ -22,10 +22,11 @@
 // 2026.April.05 Ver1.3.4 Fixed processing of nested arrays
 // 2026.December.13 Ver1.3.5 Refresh localized BGM and BGS buffers and update SheetJS
 // 2026.December.17 Ver1.3.6 Translate the full actor name before applying the name input limit and restore the translated default
+// 2026.December.20 Ver1.3.7 Resolve nested translation keys in titles and other text while stopping at cycles
 
 /*:
  * @target MZ
- * @plugindesc v1.3.6 Language localizations of text in the game
+ * @plugindesc v1.3.7 Language localizations of text in the game
  * @author Phileas
  * 
  * @param option
@@ -356,7 +357,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.6 Языковые локализации текста в игре
+ * @plugindesc v1.3.7 Языковые локализации текста в игре
  * @author Phileas
  * 
  * @param option
@@ -822,10 +823,20 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 //-----------------------------------------------------------------------------
 // Main (getters)
 
-    function getText(originalText) {
-        return typeof originalText === "string"
-            ? originalText.replace(/\$\{([\w.|\[\]]+)\}/g, (_, code) => getLanguageData($languageData, code))
-            : originalText;
+    function getText(originalText, resolving) {
+        if (typeof originalText !== "string" || !originalText.includes("${")) return originalText;
+
+        resolving ??= new Set();
+        return originalText.replace(/\$\{([\w.|\[\]]+)\}/g, (token, code) => {
+            if (resolving.has(code) || resolving.size >= 32) return token;
+
+            resolving.add(code);
+            try {
+                return getText(getLanguageData($languageData, code), resolving);
+            } finally {
+                resolving.delete(code);
+            }
+        });
     }
 
     function getLanguageData(data, textCode) {
