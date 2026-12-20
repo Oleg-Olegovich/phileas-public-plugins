@@ -20,10 +20,13 @@
 // 2025.April.06 Ver1.3.2 Added file filtering
 // 2025.May.06 Ver1.3.3 Fixed config loading
 // 2026.April.05 Ver1.3.4 Fixed processing of nested arrays
+// 2026.December.13 Ver1.3.5 Refresh localized BGM and BGS buffers and update SheetJS
+// 2026.December.17 Ver1.3.6 Translate the full actor name before applying the name input limit and restore the translated default
+// 2026.December.20 Ver1.3.7 Resolve nested translation keys in titles and other text while stopping at cycles
 
 /*:
  * @target MZ
- * @plugindesc v1.3.4 Language localizations of text in the game
+ * @plugindesc v1.3.7 Language localizations of text in the game
  * @author Phileas
  * 
  * @param option
@@ -109,7 +112,8 @@
  * 
  * If you need commands to export and import language data to XLSX, then install the XLSX library:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/xlsx.js
- * You can delete the library file before deploying the game to save space.
+ * Before deploying without XLSX support, disable or remove xlsx in the
+ * Plugin Manager. Then you can delete xlsx.js.
  * 
  *-----------------------------------------------------------------------------
  * MANUAL
@@ -119,8 +123,8 @@
  * 
  * 2. Create a "languages" folder in the root of the project.
  * 
- * 3. In the "languages" folder, create language folders, name
- *    Each folder must match the language code.
+ * 3. Create a folder for each language inside "languages".
+ *    Name each folder after its language code.
  * 
  * 4. Create a "main.json" file in each language folder.
  *    It will store the root properties of the language dictionary.
@@ -144,7 +148,7 @@
  *    <text code>
  *    The text code should lead to the value in the localization files.
  * 
- * 8. The properties specified in "languages/<text code>/main.json",
+ * 8. The properties specified in "languages/<language code>/main.json"
  *    will be at the root of the localization dictionary.
  *    For example, if main is set like this:
  * 
@@ -216,10 +220,11 @@
  *     - "Export to XLSX" - exports language data from JSON to
  *       a file "language_data.xlsx", which will be created
  *       at the root of the project.
-       - "Import from XLSX" - data is loaded from
-         a file "language_data.xlsx", are converted to JSON
-         and written to localization files.
-         Be careful, the files will be overwritten! Make a backup.
+ *     - "Import from XLSX" - in a desktop build or playtest, reads
+ *       "language_data.xlsx" and replaces the localization JSON files.
+ *       Keep the worksheet names, "Text code" column, and language headers.
+ *       Keep "Value type" and "_PhileasFiles" when present.
+ *       Back up the JSON files before importing.
  * 
  *-----------------------------------------------------------------------------
  * LOCALIZED RESOURCES (MEDIA)
@@ -287,11 +292,13 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~language:
@@ -350,7 +357,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.4 Языковые локализации текста в игре
+ * @plugindesc v1.3.7 Языковые локализации текста в игре
  * @author Phileas
  * 
  * @param option
@@ -432,13 +439,14 @@
  *-----------------------------------------------------------------------------
  * УСТАНОВКА
  * 
- * Для работы плагина необходимо установить Phileas`s File Manager:
+ * Для работы плагина необходимо установить Phileas' File Manager:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/Phileas_FileManager.js
  * 
- * Если вам необходимы команды экспорта-импорта язоковых данных в XLSX,
+ * Если вам нужны команды импорта и экспорта языковых данных в XLSX,
  * то установите библиотеку XLSX:
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/plugins/xlsx.js
- * Перед деплоем игры файл библиотеки можно удалить для экономии места.
+ * Если в сборке не нужен XLSX, сначала отключите или удалите xlsx
+ * в менеджере плагинов. После этого можно удалить файл xlsx.js.
  * 
  *-----------------------------------------------------------------------------
  * ИНСТРУКЦИЯ
@@ -452,7 +460,7 @@
  *    каждой папки должно совпадать с кодом языка.
  * 
  * 4. В каждой папке языка создайте файл "main.json".
- *    В нём будут хранится корневые свойства словаря языка.
+ *    В нём будут храниться корневые свойства словаря языка.
  *    В корне этого файла должен быть объект (фигурные скобки).
  * 
  * 5. Вы можете добавить другие файлы локализации. Важно, чтобы в каждой
@@ -542,9 +550,11 @@
  *     - "Установить язык" - изменяет текущую языковую локализацию.
  *     - "Экспортировать в XLSX" - экспортирует языковые данные из
  *       JSON в файл "language_data.xlsx", который будет создан в корне проекта.
- *     - "Импортировать из XLSX" данные загружаются из файла "language_data.xlsx",
- *       конвертируются в JSON и записываются в файлы локализации.
- *       Будьте осторожны, файлы будут перезаписаны! Сделайте бэкап.
+ *     - "Импортировать из XLSX" в настольной сборке или тестовом запуске
+ *       загружает "language_data.xlsx" и заменяет JSON-файлы локализации.
+ *       Сохраните названия листов, столбец "Text code" и коды языков в заголовках.
+ *       Если есть столбец "Value type" или лист "_PhileasFiles", сохраните их.
+ *       Сделайте резервную копию JSON-файлов перед импортом.
  * 
  *-----------------------------------------------------------------------------
  * ЛОКАЛИЗОВАННЫЕ РЕСУРСЫ (МЕДИА)
@@ -614,13 +624,13 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих
- * и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
- * 
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~language:ru
@@ -663,15 +673,15 @@
  * 
  * @param onText
  * @parent coreTexts
- * @text ON text
+ * @text Текст для "Включено"
  * @desc Значение опции "Включено". Может быть переводимым текстом ${<текстовый код>}
  * @type string
  * @default ON
  * 
  * @param offText
  * @parent coreTexts
- * @text OFF text
- * @desc Значение опции "Выключено. Может быть переводимым текстом ${<текстовый код>}
+ * @text Текст для "Выключено"
+ * @desc Значение опции "Выключено". Может быть переводимым текстом ${<текстовый код>}
  * @type string
  * @default OFF
  * 
@@ -712,13 +722,16 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     var $languageSelectionTextPadding = Number($parameters["languageSelectionTextPadding"]);
 
     var $languageData = {};
+    let currentLanguageIndex = 0;
+    let requestedLanguageIndex = null;
+    let languageRequest = 0;
 
 
 //-----------------------------------------------------------------------------
 // Data loading
 
     function loadLanguages() {
-        let langs = JSON.parse($parameters["languages"]);
+        let langs = JSON.parse($parameters["languages"] || "[]");
 
         for (var i = 0; i < langs.length; ++i) {
             langs[i] = JSON.parse(langs[i]);
@@ -728,97 +741,102 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         return langs;
     }
 
+    function isLanguageIndex(index) {
+        return Number.isInteger(index) && index >= 0 && index < $languages.length;
+    }
+
     function loadFiles() {
-        const dir = `${FOLDER}/${$languages[0].code}`;
-        const filesList = Phileas_FileManager.getFilesInDirectory(dir);
-        const result = [];
+        if (!$languages.length) return [];
+        const dir = FOLDER + "/" + $languages[0].code;
+        const files = globalThis.Phileas_FileManager?.getFilesInDirectory(dir) ?? [];
+        return [MAIN_FILE, ...files.filter(name => name.endsWith(".json") && name !== MAIN_FILE + ".json")
+            .map(name => name.slice(0, -5))];
+    }
 
-        for (let i = 0; i < filesList.length; ++i) {
-            const index = filesList[i].indexOf(".");
-
-            if (index == -1 || filesList[i].slice(index + 1) != "json") {
-                continue;
+    async function setLanguage(id, save = true) {
+        if (!isLanguageIndex(id)) return false;
+        const request = ++languageRequest;
+        requestedLanguageIndex = id;
+        try {
+            const data = await loadLanguageFiles($languages[id]);
+            if (request !== languageRequest) return false;
+            $languageData = data;
+            currentLanguageIndex = id;
+            if (save) {
+                ConfigManager.phileasLanguageIndex = id;
+                ConfigManager.save();
             }
-
-            result.push(filesList[i].slice(0, index));
+            return true;
+        } catch (error) {
+            if (request === languageRequest) console.error("Could not load language " + $languages[id].code, error);
+            return false;
+        } finally {
+            if (request === languageRequest) requestedLanguageIndex = null;
         }
-        
-        const mainIndex = result.indexOf(MAIN_FILE);
-        result[mainIndex] = result[0];
-        result[0] = MAIN_FILE;
-
-        return result;
     }
 
-    function setLanguage(id, nextFunction = () => {}, ...args) {
-        ConfigManager.phileasLanguageIndex = id;
-        ConfigManager.save();
-        loadLanguageData(nextFunction, ...args);
-    }
-
-    function loadLanguageData(nextFunction = () => {}, ...args) {
-        $languageData = {};
-        const result = loadLanguageFiles();
-        result.then(_ => nextFunction(...args));
+    async function loadLanguageData(nextFunction = () => {}) {
+        if (await setLanguage(currentLanguageIndex, false)) nextFunction();
     }
 
     function loadLanguageFile(url) {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open("GET", url, true);
+            xhr.timeout = 15000;
             xhr.onload = () => {
-                if (xhr.status >= 200 && xhr.status < 300) {
+                if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.response)) {
                     resolve({ response: xhr.response });
                 } else {
-                    reject(`Error loading file: ${url}, Status: ${xhr.status}`);
+                    reject(new Error("Error loading " + url + ": " + xhr.status));
                 }
             };
-            xhr.onerror = () => reject(`Network error loading file: ${url}`);
+            xhr.onerror = xhr.ontimeout = () => reject(new Error("Could not read " + url));
             xhr.send();
         });
     }
-    
-    async function loadLanguageFiles() {
-        try {
-            const language = getCurrentLanguage();
-            const results = await Promise.all($files.map(file =>
-                loadLanguageFile(`${FOLDER}/${language.code}/${file}.json`)));
-            $languageData = JSON.parse(results[0].response);
 
-            for (let i = 1; i < results.length; ++i) {
-                const path = $files[i].split("/");
-                let lastDict = $languageData;
-    
-                for (let i = 0; i + 1 < path.length; ++i) {
-                    if (!lastDict[path[i]]) {
-                        lastDict[path[i]] = {};
-                    }
-                    lastDict = lastDict[path[i]];
-                }
-    
-                const value = JSON.parse(results[i].response);
-                lastDict[path[path.length - 1]] = value;
-            }
-        } catch (error) {
-            console.error(error);
-            throw new Error("Failed to load language file");
+    async function loadLanguageFiles(language) {
+        const results = await Promise.all($files.map(file =>
+            loadLanguageFile(FOLDER + "/" + language.code + "/" + file + ".json")));
+        const data = JSON.parse(results[0].response);
+        if (!data || Array.isArray(data) || typeof data !== "object") {
+            throw new Error("main.json must contain a JSON object.");
         }
+
+        for (let i = 1; i < results.length; i++) {
+            const parts = $files[i].split("/");
+            let parent = data;
+            for (const part of parts.slice(0, -1)) {
+                if (!Object.prototype.hasOwnProperty.call(parent, part)) {
+                    Object.defineProperty(parent, part, { value: {}, enumerable: true, writable: true, configurable: true });
+                }
+                parent = parent[part];
+            }
+            Object.defineProperty(parent, parts[parts.length - 1], {
+                value: JSON.parse(results[i].response), enumerable: true, writable: true, configurable: true
+            });
+        }
+        return data;
     }
 
 //-----------------------------------------------------------------------------
 // Main (getters)
 
-    function getText(originalText) {
-        const regex = /\${([\w|\.\[\]0-9]+)}/gm;
-        let regexParts;
-        let newText = originalText;
+    function getText(originalText, resolving) {
+        if (typeof originalText !== "string" || !originalText.includes("${")) return originalText;
 
-        while ((regexParts = regex.exec(originalText)) != null) {
-            const langData = getLanguageData($languageData, regexParts[1]);
-            newText = newText.replace(regexParts[0], langData);
-        }
+        resolving ??= new Set();
+        return originalText.replace(/\$\{([\w.|\[\]]+)\}/g, (token, code) => {
+            if (resolving.has(code) || resolving.size >= 32) return token;
 
-        return newText;
+            resolving.add(code);
+            try {
+                return getText(getLanguageData($languageData, code), resolving);
+            } finally {
+                resolving.delete(code);
+            }
+        });
     }
 
     function getLanguageData(data, textCode) {
@@ -834,7 +852,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const dictI = textCode.indexOf(".");
 
         if (arrayI == -1 && dictI == -1) {
-            if (data.hasOwnProperty(textCode)) {
+            if (Object.prototype.hasOwnProperty.call(data, textCode)) {
                 return data[textCode];
             }
     
@@ -847,7 +865,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 
         const key = textCode.substring(0, dictI);
 
-        if (!data.hasOwnProperty(key)) {
+        if (!Object.prototype.hasOwnProperty.call(data, key)) {
             return textCode;
         }
 
@@ -860,7 +878,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const key = textCode.substring(0, arrayI);
 
         if (key != "") {
-            if (!data.hasOwnProperty(key)) {
+            if (!Object.prototype.hasOwnProperty.call(data, key)) {
                 return textCode;
             }
 
@@ -884,24 +902,24 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     }
 
     function getCurrentLanguageIndex() {
-        return ConfigManager.phileasLanguageIndex || 0;
+        return currentLanguageIndex;
     }
 
     function getPreviousLanguageIndex() {
-        return (ConfigManager.phileasLanguageIndex + $languages.length - 1) % $languages.length;
+        return ((requestedLanguageIndex ?? currentLanguageIndex) + $languages.length - 1) % $languages.length;
     }
 
     function getNextLanguageIndex() {
-        return (ConfigManager.phileasLanguageIndex + 1) % $languages.length;
+        return ((requestedLanguageIndex ?? currentLanguageIndex) + 1) % $languages.length;
     }
 
     function getCurrentLanguage() {
         const index = getCurrentLanguageIndex();
-        return $languages[index];
+        return $languages[index] ?? { code: "", label: "" };
     }
 
     function getLabel(index) {
-        return $languages[index].label;
+        return $languages[index]?.label ?? "";
     }
 
     function getCurrentFontName() {
@@ -958,45 +976,41 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         document.title = getText($dataSystem.gameTitle);
     }
 
+    function localizedFileExists(path, encrypted) {
+        if (!encrypted) return Phileas_FileManager.fileExistsSync(path);
+        // A web deployment can use a file stamp generated before encryption.
+        return Phileas_FileManager.fileExistsSync(path + "_") ||
+            (!Utils.isNwjs() && Phileas_FileManager.fileExistsSync(path));
+    }
+
     function getLocalizationImageFolder(folder, filename) {
-        const languageId = getCurrentLanguageIndex();
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return folder;
+        const newFolder = folder + code + "/";
 
-        if (languageId == 0) {
-            return folder;
-        }
-
-        const newFolder = folder + getCurrentLanguage().code + "/";
-
-        return Phileas_FileManager.fileExistsSync(newFolder + filename)
+        return localizedFileExists(newFolder + filename, Utils.hasEncryptedImages())
             ? newFolder
             : folder;
     }
 
     function getLocalizationAudioFolder(folder, filename) {
-        const languageId = getCurrentLanguageIndex();
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return folder;
+        const newFolder = folder + code + "/";
 
-        if (languageId == 0) {
-            return folder;
-        }
-
-        const newFolder = folder + getCurrentLanguage().code + "/";
-
-        return Phileas_FileManager.fileExistsSync("audio/" + newFolder + filename)
+        return localizedFileExists("audio/" + newFolder + filename, Utils.hasEncryptedAudio())
             ? newFolder
             : folder;
     }
 
     function getLocalizationMovieSrc(src) {
-        const languageId = getCurrentLanguageIndex();
-
-        if (languageId == 0) {
-            return src;
-        }
+        const code = getCurrentLanguage().code;
+        if (getCurrentLanguageIndex() === 0 || !code) return src;
 
         const id = src.indexOf("/");
         const dir = src.substring(0, id + 1);
         const file = src.substring(id);
-        const newSrc = dir + getCurrentLanguage().code + file;
+        const newSrc = dir + code + file;
 
         return Phileas_FileManager.fileExistsSync(newSrc)
             ? newSrc
@@ -1006,248 +1020,312 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 //-----------------------------------------------------------------------------
 // Export
 
-    function flattenObject(obj, prefix = "", result = {}) {
-        if (Array.isArray(obj)) {
-            obj.forEach((item, index) => {
-                flattenObject(item, `${prefix}[${index}]`, result);
-            });
+    const FILE_MAP_SHEET = "_PhileasFiles";
+    const VALUE_TYPE_HEADER = "Value type";
 
+    function flattenObject(value, prefix = "", result = new Map()) {
+        if (Array.isArray(value) && value.length > 0) {
+            value.forEach((item, index) => flattenObject(item, prefix + "[" + index + "]", result));
             return result;
         }
 
-        if (obj && typeof obj === "object") {
-            for (const [key, value] of Object.entries(obj)) {
-                const newKey = prefix ? `${prefix}.${key}` : key;
-
-                if (Array.isArray(value)) {
-                    value.forEach((item, index) => {
-                        flattenObject(item, `${newKey}[${index}]`, result);
-                    });
-                    continue;
-                }
-                
-                if (value && typeof value === "object" && !Array.isArray(value)) {
-                    flattenObject(value, newKey, result);
-                    continue;
-                }
-                
-                result[newKey] = value;
+        if (value && typeof value === "object" && Object.keys(value).length > 0) {
+            for (const [key, item] of Object.entries(value)) {
+                flattenObject(item, prefix ? prefix + "." + key : key, result);
             }
-
             return result;
         }
 
-        result[prefix] = obj;
+        result.set(prefix, value);
         return result;
     }
 
-    function getFileData(langData, file) {
-        const path = file.split("/");
-        let parents = [langData];
-        let fileData = langData[path[0]];
-        
-        for (let i = 1; i < path.length; ++i) {
-            parents.push(fileData);
-            fileData = fileData[path[i]];
-        }
-
-        for (let i = 0; i < parents.length; ++i) {
-            const parent = parents[parents.length - 1 - i];
-            const key = path[path.length - 1 - i];
-            delete parent[key];
-
-            if (Object.keys(parent).length > 0) {
-                break;
-            }
-        }
-
-        return fileData;
+    function getCellValueType(value) {
+        if (value === null) return "null";
+        if (Array.isArray(value)) return "array";
+        if (typeof value === "object") return "object";
+        return "";
     }
 
-    function makeLanguageDataTableStart(data, index) {
-        ConfigManager.phileasLanguageIndex = index;
-        loadLanguageData(makeLanguageDataTableProcess, data, index);
-    }
-
-    function makeLanguageDataTableProcess(data, index) {
-        const lang = $languages[index].code;
-        ++index;
-
-        for (let i = 1; i < $files.length; ++i) {
-            data[i][0][index] = lang;
-            const fileData = getFileData($languageData, $files[i]);
-            const flatFileData = flattenObject(fileData);
-            let row = 1;
-
-            for (const [key, value] of Object.entries(flatFileData)) {
-                if (data[i][row] == undefined) {
-                    data[i][row] = [];
-                }
-
-                data[i][row][0] = key;
-                data[i][row][index] = value;
-                ++row;
-            }
-        }
-
-        // main file.
-        const flatLanguageData = flattenObject($languageData);
-        let row = 1;
-        data[0][0][index] = lang;
-
-        for (const [key, value] of Object.entries(flatLanguageData)) {
-            if (data[0][row] == undefined) {
-                data[0][row] = [];
-            }
-
-            data[0][row][0] = key;
-            data[0][row][index] = value;
-            ++row;
-        }
-
-        if (index == $languages.length) {
-            saveLanguageDataToXlsx(data);
-            console.log("The export of language data to XLSX is complete!");
-            ConfigManager.phileasLanguageIndex = landIdBackUp;
-            loadLanguageData();
-            return;
-        }
-
-        makeLanguageDataTableStart(data, index);
-    }
-
-    function saveLanguageDataToXlsx(data) {
-        //const XLSX = require("xlsx");
+    async function exportToXlsx() {
         const workbook = XLSX.utils.book_new();
+        const codes = $languages.map(language => language.code);
+        const usedNames = new Set([FILE_MAP_SHEET.toLowerCase()]);
+        const fileMap = [];
+        let sheetNumber = 1;
 
-        for (let i = 0; i < $files.length; ++i) {
-            const worksheet = XLSX.utils.aoa_to_sheet(data[i]);
-            const sheetName = $files[i].replace("/", "|");
+        for (const file of $files) {
+            const languageFiles = await Promise.all(codes.map(code =>
+                loadLanguageFile(FOLDER + "/" + code + "/" + file + ".json")));
+            const rows = new Map();
+
+            for (const [index, data] of languageFiles.entries()) {
+                for (const [key, value] of flattenObject(JSON.parse(data.response))) {
+                    const type = getCellValueType(value);
+                    const rowKey = type + ":" + key;
+                    if (!rows.has(rowKey)) {
+                        const row = new Array(codes.length + 2);
+                        row[0] = key;
+                        row[codes.length + 1] = type || undefined;
+                        rows.set(rowKey, row);
+                    }
+
+                    rows.get(rowKey)[index + 1] = type ? true : value;
+                }
+            }
+
+            let sheetName = file.split("/").join("|");
+            if (sheetName.length > 31 || /[:\\?*[\]]|^'|'$/.test(sheetName) ||
+                usedNames.has(sheetName.toLowerCase()) || sheetName.toLowerCase() === "history") {
+                do {
+                    sheetName = "File " + sheetNumber++;
+                } while (usedNames.has(sheetName.toLowerCase()));
+                fileMap.push([sheetName, file]);
+            } else if (file.includes("|")) {
+                fileMap.push([sheetName, file]);
+            }
+            usedNames.add(sheetName.toLowerCase());
+
+            const worksheet = XLSX.utils.aoa_to_sheet([
+                ["Text code", ...codes, VALUE_TYPE_HEADER],
+                ...rows.values()
+            ]);
             XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
         }
 
+        if (fileMap.length > 0) {
+            const mappingRows = [["Worksheet", "File"], ...fileMap];
+            XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(mappingRows), FILE_MAP_SHEET);
+        }
+        if (Utils.isNwjs()) XLSX.set_fs?.(require("fs"));
         XLSX.writeFile(workbook, EXPORT_FILE);
+        console.log("The export of language data to XLSX is complete!");
     }
 
-    var landIdBackUp = 0;
-    function exportToXlsx() {
-        landIdBackUp = getCurrentLanguageIndex();
-
-        const data = [];
-
-        for (let i = 0; i < $files.length; ++i) {
-            data[i] = [
-                ["Text code"] // Headers
-            ];
+    function getTextCodeParts(textCode) {
+        if (!/^(?:[^.[\]]+|\[\d+\])(?:\[\d+\]|\.[^.[\]]+)*$/.test(textCode)) {
+            throw new Error("Invalid text code: " + textCode);
         }
 
-        makeLanguageDataTableStart(data, 0);
+        return textCode.match(/[^.[\]]+|\[\d+\]/g).map(part => {
+            if (part[0] !== "[") return part;
+
+            const index = Number(part.slice(1, -1));
+            if (!Number.isSafeInteger(index) || index >= 4294967295) {
+                throw new Error("Invalid array index in text code: " + textCode);
+            }
+            return index;
+        });
     }
 
-    function writeToLanguageData($languageData, textCode, value) {
-        const path = textCode.split(".");
+    function writeToLanguageData(data, textCode, value) {
+        const parts = getTextCodeParts(textCode);
+        const result = data ?? (typeof parts[0] === "number" ? [] : Object.create(null));
+        let current = result;
 
-        for (let i = 0; i < path.length; ++i) {
-            if (path[i][0] == "[") {
-                path[i] = Number(path[i].substring(1, path[i].length - 1));
+        for (let i = 0; i < parts.length; ++i) {
+            const key = parts[i];
+            const isIndex = typeof key === "number";
+            if (!current || typeof current !== "object" || Array.isArray(current) !== isIndex) {
+                throw new Error("Conflicting text code: " + textCode);
             }
 
-            if (i + 1 == path.length) {
-                $languageData[path[i]] = value;
-                return;
-            }
-
-            if ($languageData[path[i]] == undefined) {
-                if (path[i + 1][0] == "[") {
-                    $languageData[path[i]] = [];
-                } else {
-                    $languageData[path[i]] = {};
+            if (i === parts.length - 1) {
+                if (Object.prototype.hasOwnProperty.call(current, key)) {
+                    throw new Error("Duplicate text code: " + textCode);
                 }
+                current[key] = value;
+            } else {
+                if (!Object.prototype.hasOwnProperty.call(current, key)) {
+                    current[key] = typeof parts[i + 1] === "number" ? [] : Object.create(null);
+                }
+                current = current[key];
             }
-
-            $languageData = $languageData[path[i]]; 
         }
+
+        return result;
     }
 
-    function checkDir(dirPath) {
+    function readLanguageColumn(rows, column, typeColumn) {
+        let data;
+        let hasRootValue = false;
+
+        for (const row of rows) {
+            if (row[column] === undefined) {
+                continue;
+            }
+
+            const textCode = String(row[0] ?? "");
+            const type = row[typeColumn];
+            let value = row[column];
+            if (type === "null") value = null;
+            if (type === "array") value = [];
+            if (type === "object") value = Object.create(null);
+
+            if (textCode === "") {
+                if (data !== undefined || hasRootValue) {
+                    throw new Error("Root value conflicts with other text codes.");
+                }
+                data = value;
+                hasRootValue = true;
+            } else {
+                if (hasRootValue) {
+                    throw new Error("Text code conflicts with a root value: " + textCode);
+                }
+                data = writeToLanguageData(data, textCode, value);
+            }
+        }
+
+        return data ?? (hasRootValue ? null : {});
+    }
+
+    function writeLanguageFiles(files) {
         const fs = require("fs");
         const path = require("path");
-        const dir = path.dirname(dirPath);
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
+        const staging = fs.mkdtempSync(path.join(FOLDER, ".xlsx-import-"));
+        const installed = [];
+        let keepBackups = false;
+        try {
+            files.forEach((file, index) => {
+                fs.mkdirSync(path.dirname(file.name), { recursive: true });
+                const temporary = path.join(staging, index + ".json");
+                fs.writeFileSync(temporary, file.json, "utf8");
+                const backup = fs.existsSync(file.name) ? path.join(staging, index + ".bak") : null;
+                if (backup) {
+                    fs.copyFileSync(file.name, backup);
+                }
+                file.temporary = temporary;
+                file.backup = backup;
+            });
+
+            for (const file of files) {
+                fs.renameSync(file.temporary, file.name);
+                installed.push(file);
+            }
+        } catch (error) {
+            for (const file of installed.reverse()) {
+                try {
+                    if (file.backup) {
+                        fs.renameSync(file.backup, file.name);
+                    } else {
+                        fs.unlinkSync(file.name);
+                    }
+                } catch (rollbackError) {
+                    keepBackups = true;
+                    console.error("Could not restore", file.name, "from", staging, rollbackError);
+                }
+            }
+            throw error;
+        } finally {
+            if (!keepBackups) {
+                for (const file of fs.readdirSync(staging)) {
+                    fs.unlinkSync(path.join(staging, file));
+                }
+                fs.rmdirSync(staging);
+            }
         }
     }
 
     function importFromXlsx() {
-        //const XLSX = require("xlsx");
+        if (Utils.isNwjs()) XLSX.set_fs?.(require("fs"));
         const workbook = XLSX.readFile(EXPORT_FILE);
-        const languageDatas = {};
-        for (let i = 0; i < $languages.length; ++i) {
-            languageDatas[$languages[i].code] = {};
-        }
+        const mappingSheet = workbook.Sheets[FILE_MAP_SHEET];
+        const [mapHeaders, ...mappings] = mappingSheet
+            ? XLSX.utils.sheet_to_json(mappingSheet, { header: 1, blankrows: false })
+            : [];
+        const hasFileMap = mapHeaders?.[0] === "Worksheet" && mapHeaders[1] === "File";
+        const fileMap = new Map(hasFileMap ? mappings : []);
+        const sheetsByFile = new Map();
+        const files = [];
 
-        for (let i = 0; i < workbook.SheetNames.length; ++i) {
-            let fileName = workbook.SheetNames[i];
-            const worksheet = workbook.Sheets[fileName];
-            fileName = fileName.replace("|", "/");
-            const textCodePrefix = fileName == MAIN_FILE
-                ? ""
-                : fileName.replace("/", ".") + ".";
-            const jsonData = XLSX.utils.sheet_to_json(worksheet);
+        for (const sheetName of workbook.SheetNames) {
+            if (hasFileMap && sheetName === FILE_MAP_SHEET) continue;
 
-            for (let j = 0; j < jsonData.length; ++j) {
-                const textCode = textCodePrefix
-                    + jsonData[j]["Text code"][0]
-                    + jsonData[j]["Text code"].slice(1).replace("[", ".[");
-                for (let z = 0; z < $languages.length; ++z) {
-                    const lang = $languages[z].code;
-                    writeToLanguageData(languageDatas[lang], textCode, jsonData[j][lang]);
-                }
+            const file = fileMap.get(sheetName) ?? sheetName.split("|").join("/");
+            if (!$files.includes(file)) continue;
+            if (sheetsByFile.has(file)) {
+                throw new Error("Several worksheets map to " + file + ".json");
             }
+            sheetsByFile.set(file, workbook.Sheets[sheetName]);
         }
 
-        checkDir(FOLDER);
-        const fs = require("fs");
+        for (const file of $files) {
+            const worksheet = sheetsByFile.get(file);
+            if (!worksheet) {
+                throw new Error("Missing worksheet for " + file + ".json");
+            }
 
-        for (let i = 0; i < $languages.length; ++i) {
-            const lang = $languages[i].code;
-            const langData = languageDatas[lang];
+            const [headers, ...rows] = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false });
+            if (headers?.[0] !== "Text code") {
+                throw new Error("Missing Text code header for " + file + ".json");
+            }
 
-            for (let j = 1; j < $files.length; ++j) {
-                const fileName = `${FOLDER}/${lang}/${$files[j]}.json`;
-                checkDir(fileName);
-                const fileData = getFileData(langData, $files[j]);
-                const jsonString = JSON.stringify(fileData, null, 4);
-                fs.writeFileSync(fileName, jsonString, (err) => {
-                    if (err) {
-                      console.error(`Error writing to the language file ${$files[j]}.json:`, err);
-                    }
+            const typeColumn = headers.lastIndexOf(VALUE_TYPE_HEADER);
+            for (const language of $languages) {
+                const column = headers.indexOf(language.code, 1);
+                if (column < 0) {
+                    throw new Error("Missing language column: " + language.code + " in " + file + ".json");
+                }
+
+                const data = readLanguageColumn(rows, column, typeColumn);
+                if (file === MAIN_FILE && (!data || typeof data !== "object" || Array.isArray(data))) {
+                    throw new Error("Expected a JSON object in " + language.code + "/" + MAIN_FILE + ".json");
+                }
+                files.push({
+                    name: FOLDER + "/" + language.code + "/" + file + ".json",
+                    json: JSON.stringify(data, null, 4)
                 });
             }
-
-            const jsonString = JSON.stringify(langData, null, 4);
-            fs.writeFileSync(`${FOLDER}/${lang}/${MAIN_FILE}.json`, jsonString, (err) => {
-                if (err) {
-                    console.error(`Error writing to the language file ${MAIN_FILE}:`, err);
-                }
-            });
         }
 
+        writeLanguageFiles(files);
+        loadLanguageData(updateGameTitle);
         console.log("The import of language data from XLSX is complete!");
+    }
+
+    function runImportFromXlsx() {
+        try {
+            importFromXlsx();
+        } catch (error) {
+            console.error("Failed to import language data from XLSX:", error);
+        }
     }
 
 //-----------------------------------------------------------------------------
 // Commands
 
     PluginManager.registerCommand("Phileas_LanguageLocalisation", "setLanguage", setLanguageByCommand);
-    PluginManager.registerCommand("Phileas_LanguageLocalisation", "exportToXlsx", exportToXlsx);
-    PluginManager.registerCommand("Phileas_LanguageLocalisation", "importFromXlsx", importFromXlsx);
+    PluginManager.registerCommand("Phileas_LanguageLocalisation", "exportToXlsx", () => {
+        exportToXlsx().catch(error => console.error("Failed to export language data to XLSX:", error));
+    });
+    PluginManager.registerCommand("Phileas_LanguageLocalisation", "importFromXlsx", runImportFromXlsx);
+
+    const languageChanges = new WeakMap();
 
     function setLanguageByCommand(params) {
         const id = Number(params["id"]);
-        setLanguage(id);
+        const pending = setLanguage(id).then(changed => {
+            if (changed) updateGameTitle();
+        }).catch(error => console.error("Could not change the language:", error));
+
+        if (this?.setWaitMode) {
+            languageChanges.set(this, pending);
+            this.setWaitMode("phileasLanguage");
+            pending.then(() => {
+                if (languageChanges.get(this) === pending) languageChanges.delete(this);
+            });
+        }
+        return pending;
     }
 
+    const Origin_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasLanguage") {
+            if (languageChanges.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Origin_Game_Interpreter_updateWaitMode.call(this);
+    };
 
 //-----------------------------------------------------------------------------
 // Scenes
@@ -1294,10 +1372,15 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 
         for (let i = 0; i < $languages.length; ++i) {
             this._commandWindow.setHandler(i, () => {
-                setLanguage(i, () => {
-                    updateGameTitle();
-                    this._commandWindow.close();
-                    this.popScene();
+                setLanguage(i).then(changed => {
+                    if (changed) {
+                        updateGameTitle();
+                        this._commandWindow.close();
+                        this.popScene();
+                    } else {
+                        SoundManager.playBuzzer();
+                        this._commandWindow.activate();
+                    }
                 });
             });
         }
@@ -1443,29 +1526,41 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
 //-----------------------------------------------------------------------------
 // Scenes
 
+    const Origin_Scene_Boot_isReady = Scene_Boot.prototype.isReady;
+    Scene_Boot.prototype.isReady = function() {
+        if (!Origin_Scene_Boot_isReady.call(this)) return false;
+        if (!this._phileasLanguageInit) {
+            this._phileasLanguageInit = initializeBootLanguage(this).catch(error => {
+                console.error("Could not initialize localization:", error);
+            }).finally(() => { this._phileasLanguageReady = true; });
+        }
+        return !!this._phileasLanguageReady;
+    };
+
+    async function initializeBootLanguage(scene) {
+        await globalThis.Phileas_FileManager?.cacheReady;
+        $files = loadFiles();
+        if (!$languages.length) return;
+
+        const test = DataManager.isBattleTest() || DataManager.isEventTest();
+        const saved = Number(ConfigManager.phileasLanguageIndex);
+        const hasSaved = ConfigManager.phileasLanguageIndex != null && isLanguageIndex(saved);
+        const index = test || !hasSaved ? 0 : saved;
+        scene._phileasChooseLanguage = !test && !hasSaved && $openLanuageSelectionMenu;
+        const loaded = await setLanguage(index, false) || (index !== 0 && await setLanguage(0, false));
+        if (loaded && !test && !scene._phileasChooseLanguage && ConfigManager.phileasLanguageIndex !== currentLanguageIndex) {
+            ConfigManager.phileasLanguageIndex = currentLanguageIndex;
+            ConfigManager.save();
+        }
+    }
+
     const Origin_Scene_Boot_start = Scene_Boot.prototype.start;
     Scene_Boot.prototype.start = function() {
-        $files = loadFiles();
-
-        if (!DataManager.isBattleTest() && !DataManager.isEventTest()) {
-            if (ConfigManager.phileasLanguageIndex == undefined) {
-                if ($openLanuageSelectionMenu) {
-                    Origin_Scene_Boot_start.call(this);
-                    const nextScene = SceneManager._nextScene.constructor;
-                    SceneManager.goto(Scene_LanguageSelection);
-                    SceneManager.prepareNextScene(nextScene);
-                } else {
-                    setLanguage(0, () => {
-                        updateGameTitle();
-                        Origin_Scene_Boot_start.call(this);
-                    });
-                }
-            } else {
-                loadLanguageData(() => {
-                    updateGameTitle();
-                    Origin_Scene_Boot_start.call(this);
-                });
-            }
+        Origin_Scene_Boot_start.call(this);
+        const next = SceneManager._nextScene?.constructor;
+        if (this._phileasChooseLanguage && next) {
+            SceneManager.goto(Scene_LanguageSelection);
+            SceneManager.prepareNextScene(next);
         }
     };
 
@@ -1528,8 +1623,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getNextLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getNextLanguageIndex());
         } else {
             Origin_Window_Options_processOk.call(this);
         }
@@ -1540,8 +1634,7 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getNextLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getNextLanguageIndex());
         } else {
             Origin_Window_Options_cursorRight.call(this);
         }
@@ -1552,15 +1645,15 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol === "phileasLanguageIndex") {
-            this.changeValue(symbol, getPreviousLanguageIndex());
-            this.phileasRefreshLanguage();
+            this.phileasRefreshLanguage(getPreviousLanguageIndex());
         } else {
             Origin_Window_Options_cursorLeft.call(this);
         }
     };
 
-    Window_Options.prototype.phileasRefreshLanguage = function() {
-        loadLanguageData(() => {
+    Window_Options.prototype.phileasRefreshLanguage = function(index) {
+        setLanguage(index).then(changed => {
+            if (!changed) return;
             this.resetFontSettings();
             updateGameTitle();
             if (SceneManager._scene._optionsWindow) {
@@ -1572,7 +1665,8 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
     const Origin_Window_NameEdit_setup = Window_NameEdit.prototype.setup;
     Window_NameEdit.prototype.setup = function(actor, maxLength) {
         Origin_Window_NameEdit_setup.call(this, actor, maxLength);
-        this._name = getText(this._name).slice(0, this._maxLength);
+        this._name = getText(actor.name()).slice(0, this._maxLength);
+        this._defaultName = this._name;
         this._index = this._name.length;
     };
 
@@ -1625,18 +1719,31 @@ var Phileas_LanguageLocalization = Phileas_LanguageLocalization || {};
         return Origin_ImageManager_loadBitmap.call(this, folder, filename);
     };
 
+    const audioFolders = new WeakMap();
     const Origin_AudioManager_createBuffer = AudioManager.createBuffer;
     AudioManager.createBuffer = function(folder, name) {
         folder = getLocalizationAudioFolder(folder, name + AudioManager.audioFileExt());
-        return Origin_AudioManager_createBuffer.call(this, folder, name);
+        const buffer = Origin_AudioManager_createBuffer.call(this, folder, name);
+        if (buffer) audioFolders.set(buffer, folder);
+        return buffer;
     };
 
-    const Origin_DataManager_setupBattleTest = DataManager.setupBattleTest;
-    DataManager.setupBattleTest = function() {
-        Origin_DataManager_setupBattleTest.call(this);
-        setLanguage(0, () => {
-            updateGameTitle();
-        });
+    function isCurrentAudioFolder(buffer, folder, name) {
+        const loadedFolder = audioFolders.get(buffer);
+        return loadedFolder === undefined ||
+            loadedFolder === getLocalizationAudioFolder(folder, name + AudioManager.audioFileExt());
+    }
+
+    const Origin_AudioManager_isCurrentBgm = AudioManager.isCurrentBgm;
+    AudioManager.isCurrentBgm = function(bgm) {
+        return Origin_AudioManager_isCurrentBgm.call(this, bgm) &&
+            isCurrentAudioFolder(this._bgmBuffer, "bgm/", bgm.name);
+    };
+
+    const Origin_AudioManager_isCurrentBgs = AudioManager.isCurrentBgs;
+    AudioManager.isCurrentBgs = function(bgs) {
+        return Origin_AudioManager_isCurrentBgs.call(this, bgs) &&
+            isCurrentAudioFolder(this._bgsBuffer, "bgs/", bgs.name);
     };
 
     if (typeof Window_BookText != "undefined") {

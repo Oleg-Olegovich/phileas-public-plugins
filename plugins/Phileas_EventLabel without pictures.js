@@ -6,10 +6,12 @@
 // 2023.July.07 Ver1.1.0 Added a player label and hiding invisible event labels
 // 2023.July.07 Ver1.1.1 Fix
 // 2024.April.20 Ver1.1.2 Fixed event command.
+// 2026.December.14 Ver1.1.3 Register commands for this variant and skip missing events
+// 2026.December.20 Ver1.1.4 Use the current event position and loop-map distances for label visibility and direction
 
 /*:
  * @target MZ
- * @plugindesc Labels above map events
+ * @plugindesc v1.1.4 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -127,23 +129,30 @@
  * 6) Hide the player label - hides the player label.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 (function() {
 
 //-----------------------------------------------------------------------------
 // MY CODE  
-    PluginManager.registerCommand("Phileas_EventLabel", "showAllLabels", showPhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "hideAllLabels", hidePhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "redrawAllLabels", redrawPhileasEventLabels);
-    PluginManager.registerCommand("Phileas_EventLabel", "setLabelText", setPhileasEventLabelText);
-    PluginManager.registerCommand("Phileas_EventLabel", "setPlayerLabelText", setPhileasPlayerLabelText);
-    PluginManager.registerCommand("Phileas_EventLabel", "showPlayerLabel", showPhileasPlayerLabel);
-    PluginManager.registerCommand("Phileas_EventLabel", "hidePlayerLabel", hidePhileasPlayerLabel);
+    const filename = document.currentScript?.src?.split("/").pop();
+    const pluginName = filename ? decodeURIComponent(filename.replace(/\.js(?:\?.*)?$/, "")) : "Phileas_EventLabel without pictures";
+    PluginManager.registerCommand(pluginName, "showAllLabels", showPhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "hideAllLabels", hidePhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "redrawAllLabels", redrawPhileasEventLabels);
+    PluginManager.registerCommand(pluginName, "setLabelText", setPhileasEventLabelText);
+    PluginManager.registerCommand(pluginName, "setPlayerLabelText", setPhileasPlayerLabelText);
+    PluginManager.registerCommand(pluginName, "showPlayerLabel", showPhileasPlayerLabel);
+    PluginManager.registerCommand(pluginName, "hidePlayerLabel", hidePhileasPlayerLabel);
 
-    var parameters = PluginManager.parameters("Phileas_EventLabel");
+    var parameters = PluginManager.parameters(pluginName);
     
     var PhileasEventLabelSettings = PhileasEventLabelSettings || {};
     PhileasEventLabelSettings.drawByDefault = (parameters["Draw by default"] || "true") == "true";
@@ -188,7 +197,7 @@
         Window_Base.prototype.initialize.call(this, new Rectangle(0, 0, width, this.fittingHeight(1) + 10));
         this.opacity = this.contentsOpacity = 0;
         this.visible = false;
-        this.setPhileasLabelData(eventObject.note);
+        this.setPhileasLabelData(eventObject instanceof Game_Event ? eventObject.event().note : eventObject.note);
         this.drawPhileasLabel();
         SceneManager._scene._spriteset.addChild(this);
     };
@@ -237,41 +246,32 @@
         this.phileasEventLabelData.LabelHideInvisible = this.phileasEventLabelData.LabelHideInvisible == true || this.phileasEventLabelData.LabelHideInvisible == "yes";
     }
     
-    function isWrongDirection(pX, pY, eX, eY) {
+    function isFacingEvent(dx, dy) {
         switch ($gamePlayer.direction()) {
-            case 1:
-                return pX >= eX && pY <= eY;
-            case 2:
-                return pY <= eY;
-            case 3:
-                return pX <= eX && pY <= eY;
-            case 4:
-                return pX >= eX;
-            case 6:
-                return pX <= eX;
-            case 7:
-                return pX >= eX && pY >= eY;
-            case 8:
-                return pY >= eY;
-            case 9:
-                return pX <= eX && pY >= eY;
+            case 1: return dx < 0 && dy > 0;
+            case 2: return dy > 0;
+            case 3: return dx > 0 && dy > 0;
+            case 4: return dx < 0;
+            case 6: return dx > 0;
+            case 7: return dx < 0 && dy < 0;
+            case 8: return dy < 0;
+            case 9: return dx > 0 && dy < 0;
+            default: return false;
         }
-        return true;
     }
-    
+
     Window_PhileasEventLabel.prototype.isPhileasEventLabelVisible = function() {
         if (this.phileasEventLabelData.LabelText == "" || !this.isVisible 
             || this.phileasEventLabelData.LabelHideInvisible && !this.isEventVisible) {
             return false;
         }
         
-        let pX = $gamePlayer.x;
-        let pY = $gamePlayer.y;
-        if (this.phileasEventLabelData.LabelDistance < Math.abs(pX - this.eventObject.x) 
-            || this.phileasEventLabelData.LabelDistance < Math.abs(pY - this.eventObject.y)
-            || this.phileasEventLabelData.LabelCheckDirection && isWrongDirection(pX, pY, this.eventObject.x, this.eventObject.y)
-            || SceneManager._scene._encounterEffectDuration > 0)
-        {
+        const dx = $gameMap.deltaX(this.eventObject.x, $gamePlayer.x);
+        const dy = $gameMap.deltaY(this.eventObject.y, $gamePlayer.y);
+        if (this.phileasEventLabelData.LabelDistance < Math.abs(dx)
+            || this.phileasEventLabelData.LabelDistance < Math.abs(dy)
+            || this.phileasEventLabelData.LabelCheckDirection && !isFacingEvent(dx, dy)
+            || SceneManager._scene._encounterEffectDuration > 0) {
             return false;
         }
           
@@ -349,10 +349,10 @@
                 continue;
             }
 
-            let e = events[i]._character.event();
-            if (e.meta.LabelText != undefined) {
-                let label = new Window_PhileasEventLabel(e, PhileasEventLabelSettings.drawByDefault, events[i].visible);
-                SceneManager._scene.phileasLabelWindows[e.id] = label;
+            const event = events[i]._character;
+            if (event.event().meta.LabelText != undefined) {
+                const label = new Window_PhileasEventLabel(event, PhileasEventLabelSettings.drawByDefault, events[i].visible);
+                SceneManager._scene.phileasLabelWindows[event.eventId()] = label;
                 events[i].phileasEventLabelWindow = label;
             }
         }
@@ -416,23 +416,20 @@
             text = "";
         }
         
+        const event = $gameMap.event(eventId);
+        if (!event) return;
+
         let label = undefined;
         if (eventId in scene.phileasLabelWindows) {
             label = scene.phileasLabelWindows[eventId];
         }
         else {
-            label = new Window_PhileasEventLabel($gameMap.event(eventId).event(), PhileasEventLabelSettings.drawByDefault);
+            const sprite = scene._spriteset._characterSprites.find(sprite => sprite._character === event);
+            label = new Window_PhileasEventLabel(event, PhileasEventLabelSettings.drawByDefault, sprite?.visible);
             scene.phileasLabelWindows[eventId] = label;
-            let sprites = scene._spriteset._characterSprites;
-            for (let i = 0; i < sprites.length; ++i) {
-                if (sprites[i]._character instanceof Game_Event && sprites[i]._character.event().id == eventId) {
-                    sprites[i].phileasEventLabelWindow = label;
-                    break;
-                }
-            }
-            
+            if (sprite) sprite.phileasEventLabelWindow = label;
         }
-        
+
         label.setPhileasLabelData(text);
         label.drawPhileasLabel();
     }

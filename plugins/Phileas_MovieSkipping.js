@@ -6,10 +6,12 @@
 // 2025.January.16 Ver1.0.1 Added command with blacklist
 // 2025.January.19 Ver1.0.2 Fixed command with blacklist
 // 2025.July.18 Ver1.1.0 Added confirmation window
+// 2026.December.14 Ver1.1.1 Correct input handling during movies and their confirmation window
+// 2026.December.17 Ver1.1.2 Keep cursor visibility settings when confirming a skip and stop the paused video on confirmation
 
 /*:
  * @target MZ
- * @plugindesc v1.1.0 Movie playback with skip function
+ * @plugindesc v1.1.2 Movie playback with skip function
  * @author Phileas
  *
  * @param confirmationWindow
@@ -190,16 +192,18 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.0 Воспроизведение видео с опцией пропуска
+ * @plugindesc v1.1.2 Воспроизведение видео с опцией пропуска
  * @author Phileas
  *
  * @param confirmationWindow
@@ -230,7 +234,7 @@
  * @default movie
  *
  * @arg ext
- * @text Extension
+ * @text Расширение
  * @type combo
  * @option webm
  * @option mp4
@@ -252,7 +256,7 @@
  * @default movie
  *
  * @arg ext
- * @text Extension
+ * @text Расширение
  * @type combo
  * @option webm
  * @option mp4
@@ -307,7 +311,7 @@
  * @default movie
  *
  * @arg ext
- * @text Extension
+ * @text Расширение
  * @type combo
  * @option webm
  * @option mp4
@@ -381,11 +385,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 
@@ -425,9 +431,11 @@
 
         Video._element.pause();
         Video._updateVisibility(false);
-        try {
-            PluginManager.callCommand(this, "Phileas_Cursor", "show");
-        } catch {};
+        if (document.body.style.cursor === "none") {
+            this._cursorStyles = [Graphics._canvas, Video._element].filter(element => element?.style)
+                .map(element => [element, element.style.cursor]);
+            for (const [element] of this._cursorStyles) element.style.cursor = "default";
+        }
     };
 
     Scene_SkipConfirmation.prototype.getBitmapFromCurrentVideoFrame = function() {
@@ -495,22 +503,6 @@
         return new Rectangle(wx, wy, ww, wh);
     };
 
-    Scene_SkipConfirmation.prototype.maxLabelWidth = function() {
-        const calcWindow = new Window_Base(new Rectangle(0, 0, Graphics.boxWidth, Graphics.boxHeight));
-        let maxWidth = 0;
-
-        for (const language of $languages) {
-            const textWidth = calcWindow.textSizeEx(language.label).width;
-            const choiceWidth = Math.ceil(textWidth) + $languageSelectionTextPadding;
-
-            if (maxWidth < choiceWidth) {
-                maxWidth = choiceWidth;
-            }
-        }
-
-        return maxWidth;
-    };
-
     Scene_SkipConfirmation.prototype.createCommandWindow = function() {
         const rect = this.commandWindowRect();
         this._commandWindow = new Window_SkipCommand(rect);
@@ -520,12 +512,12 @@
     };
 
     Scene_SkipConfirmation.prototype.okHandler = function() {
-        this.closeScene();
         stopMovie();
-        removeAllHandlers();
+        this.closeScene();
     };
 
     Scene_SkipConfirmation.prototype.cancelHandler = function() {
+        confirmationPending = false;
         Video._updateVisibility(true);
         this.closeScene();
         Video._element.play();
@@ -534,6 +526,11 @@
     Scene_SkipConfirmation.prototype.closeScene = function() {
         this._commandWindow.close();
         this.popScene();
+    };
+
+    Scene_SkipConfirmation.prototype.terminate = function() {
+        for (const [element, cursor] of this._cursorStyles ?? []) element.style.cursor = cursor;
+        Scene_Base.prototype.terminate.call(this);
     };
 
 
@@ -575,8 +572,6 @@
     PluginManager.registerCommand("Phileas_MovieSkipping", "playMovieSpecificKey", playMovieByCommandWithSpecificKey);
     PluginManager.registerCommand("Phileas_MovieSkipping", "playMovieExceptKey", playMovieByCommandExceptKey);
 
-    const Origin_updateGamepadState = Input._updateGamepadState;
-    const Origin_Video_onLoad = Video._onLoad;
     const phileasMouseKeyMap = {
         0: "left",
         1: "middle",
@@ -590,13 +585,13 @@
     let exceptMouseKeyCodes = null;
     let exceptGamepadKeyCodes = null;
     let isConfirmationRequired = false;
+    let requestedSkipMode = null;
+    let skipMode = null;
+    let listening = false;
+    let confirmationPending = false;
 
     function playMovieByCommand(params) {
-        stopMovie();
-        Video._onLoad = Video.phileasLoadMovieAnySkip;
-        isConfirmationRequired = params["isConfirmationRequired"] == "true";
-
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params, "any");
     }
 
     function playMovieByCommandWithSpecificKey(params) {
@@ -641,11 +636,7 @@
             throw new Error("Phileas' movie skipping: a skip key is required!");
         }
         
-        stopMovie();
-        Video._onLoad = Video.phileasLoadMovieSpecificSkip;
-        isConfirmationRequired = params["isConfirmationRequired"] == "true";
-
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params, "specific");
     }
 
     function playMovieByCommandExceptKey(params) {
@@ -690,32 +681,27 @@
             throw new Error("Phileas' movie skipping: a skip key is required!");
         }
         
-        stopMovie();
-        Video._onLoad = Video.phileasLoadMovieExceptSkip;
-        isConfirmationRequired = params["isConfirmationRequired"] == "true";
-
-        playMovie(params["movie"], params["ext"] || "webm");
+        playMovie(this, params, "except");
     }
 
     function getKeysByValues(object, values) {
         return Object.keys(object).filter(key => values.includes(object[key]));
     }
 
-    function getCurrentInterpreter() {
-        const baseInterpreter = $gameParty.inBattle()
-            ? $gameTroop._interpreter
-            : $gameMap._interpreter;
-        return baseInterpreter._childInterpreter || baseInterpreter;
-    }
-
-    function playMovie(file, ext) {
-        Video.play(`movies/${file}.${ext}`);
-        const interpreter = getCurrentInterpreter();
-        interpreter.setWaitMode("video");
+    function playMovie(interpreter, params, mode) {
+        stopMovie();
+        isConfirmationRequired = params["isConfirmationRequired"] === "true";
+        requestedSkipMode = mode;
+        try {
+            Video.play("movies/" + params["movie"] + "." + (params["ext"] || "webm"));
+            interpreter?.setWaitMode("video");
+        } finally {
+            requestedSkipMode = null;
+        }
     }
 
     function stopMovie() {
-        if (!Video.isPlaying()) {
+        if (!Video.isPlaying() && !confirmationPending) {
             return;
         }
 
@@ -731,16 +717,18 @@
         removeEventListener("mousedown", skipMovieByMousedown);
         removeEventListener("keydown", skipMovieByKeydownExcept);
         removeEventListener("mousedown", skipMovieByMousedownExcept);
-        Input._updateGamepadState = Origin_updateGamepadState;
-        Video._onLoad = Origin_Video_onLoad;
+        listening = false;
+        skipMode = null;
+        confirmationPending = false;
     }
 
     function skipMovie() {
-        if (!Video.isPlaying()) {
+        if (!listening || confirmationPending || !Video.isPlaying()) {
             return;
         }
 
         if (isConfirmationRequired) {
+            confirmationPending = true;
             SceneManager.push(Scene_SkipConfirmation);
             return;
         }
@@ -776,93 +764,53 @@
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
 
-    Video.phileasLoadMovieAnySkip = function() {
-        Origin_Video_onLoad.call(this);
-
-        addEventListener("keydown", skipMovie);
-        addEventListener("mousedown", skipMovie);
-        Input._updateGamepadState = Input.phileasSkipMovie;
+    const Origin_Video_play = Video.play;
+    Video.play = function(src) {
+        removeAllHandlers();
+        skipMode = requestedSkipMode;
+        return Origin_Video_play.call(this, src);
     };
 
-    Video.phileasLoadMovieSpecificSkip = function() {
+    const Origin_Video_onLoad = Video._onLoad;
+    Video._onLoad = function() {
         Origin_Video_onLoad.call(this);
-
-        if (keyboardKeyCodes.size > 0) {
-            addEventListener("keydown", skipMovieByKeydown);
-        }
-
-        if (mouseKeyCodes.size > 0) {
-            addEventListener("mousedown", skipMovieByMousedown);
-        }
-
-        if (gamepadKeyCodes.size > 0) {
-            Input._updateGamepadState = Input.phileasSkipMovieWithSpecificKey;
+        if (!skipMode) return;
+        listening = true;
+        if (skipMode === "any") {
+            addEventListener("keydown", skipMovie);
+            addEventListener("mousedown", skipMovie);
+        } else if (skipMode === "specific") {
+            if (keyboardKeyCodes.size) addEventListener("keydown", skipMovieByKeydown);
+            if (mouseKeyCodes.size) addEventListener("mousedown", skipMovieByMousedown);
+        } else {
+            addEventListener("keydown", skipMovieByKeydownExcept);
+            addEventListener("mousedown", skipMovieByMousedownExcept);
         }
     };
 
-    Video.phileasLoadMovieExceptSkip = function() {
-        Origin_Video_onLoad.call(this);
-        addEventListener("keydown", skipMovieByKeydownExcept);
-        addEventListener("mousedown", skipMovieByMousedownExcept);
-        Input._updateGamepadState = Input.phileasSkipMovieExceptKey;
+    const Origin_Video_onEnd = Video._onEnd;
+    Video._onEnd = function() {
+        removeAllHandlers();
+        return Origin_Video_onEnd.call(this);
     };
 
-    Input.phileasSkipMovie = function(gamepad) {
-        const lastState = (this._gamepadStates[gamepad.index] || []).slice(0);
+    const Origin_Video_onError = Video._onError;
+    Video._onError = function() {
+        const retryMode = skipMode;
+        removeAllHandlers();
+        skipMode = retryMode;
+        return Origin_Video_onError.call(this);
+    };
 
+    const Origin_updateGamepadState = Input._updateGamepadState;
+    Input._updateGamepadState = function(gamepad) {
+        const previous = listening ? (this._gamepadStates[gamepad.index] || []).slice() : null;
         Origin_updateGamepadState.call(this, gamepad);
-
-        const currentState = this._gamepadStates[gamepad.index] || [];
-
-        if (lastState.length != currentState.length) {
-            skipMovie();
-            return;
-        }
-
-        for (let i = 0; i < lastState.length; ++i) {
-            if (lastState[i] != currentState[i]) {
-                skipMovie();
-                return;
-            }
-        }
-    }
-
-    Input.phileasSkipMovieWithSpecificKey = function(gamepad) {
-        let state = this._gamepadStates[gamepad.index] || [];
-        const oldValues = [];
-        for (const value of gamepadKeyCodes) {
-            oldValues[value] = state[value];
-        }
-
-        Origin_updateGamepadState.call(this, gamepad);
-
-        state = this._gamepadStates[gamepad.index] || [];
-        for (const value of gamepadKeyCodes) {
-            oldValues[value] = state[value];
-            if (!oldValues[value] && state[value]) {
-                skipMovie();
-                return;
-            }
-        }
-    }
-
-    Input.phileasSkipMovieExceptKey = function(gamepad) {
-        const oldValues = (this._gamepadStates[gamepad.index] || []).splice(0);
-
-        Origin_updateGamepadState.call(this, gamepad);
-
-        const state = this._gamepadStates[gamepad.index] || [];
-        
-        for (let i = 0; i < state.length; ++i) {
-            if (exceptGamepadKeyCodes.has(i)) {
-                continue;
-            }
-
-            if (!oldValues[i] && state[i]) {
-                skipMovie();
-                return;
-            }
-        }
-    }
+        if (!previous) return;
+        const current = this._gamepadStates[gamepad.index] || [];
+        const pressed = current.some((state, index) => state && !previous[index] &&
+            (skipMode === "any" || (skipMode === "specific" ? gamepadKeyCodes.has(index) : !exceptGamepadKeyCodes.has(index))));
+        if (pressed) skipMovie();
+    };
 
 }());

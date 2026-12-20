@@ -4,10 +4,11 @@
 // [Update History]
 // 2023.June.21 Ver1.0.0 First Release
 // 2023.August.13 Ver1.2.0 Added save state parameter. The movement state is reset when a new game starts.
+// 2026.December.14 Ver1.2.1 Clarify MIT distribution terms and make the credits request optional
 
 /*:
  * @target MV
- * @plugindesc v1.2.0 Prohibit the player's movement
+ * @plugindesc v1.2.1 Prohibit the player's movement
  * @author Phileas
  *
  * @param Movement switch
@@ -26,16 +27,18 @@
  * The plugin only blocks movement through input. Even with the switch on, you can specify a route via the events command.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MV
- * @plugindesc v1.2.0 Запретить движение чаракта игрока
+ * @plugindesc v1.2.1 Блокирует движение персонажа игрока
  * @author Phileas
  *
  * @param Movement switch
@@ -46,7 +49,7 @@
  *
  * 
  * @help
- * Позволяет запретить движение чаракта игрока.
+ * Позволяет запретить движение персонажа игрока.
  * Пример использования: мини-игра, в которой используются стрелки или указатель, во время которой персонаж игрока не должен двигаться.
  *
  * Вы можете управлять движением через переключатель, который задаётся в параметрах плагина.
@@ -55,11 +58,13 @@
  *
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {

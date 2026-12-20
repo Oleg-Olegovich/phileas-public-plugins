@@ -26,10 +26,14 @@
 // 2025.May.15 Ver1.5.7 Fixed parameter parsing
 // 2025.May.15 Ver1.5.8 Added error descriptions
 // 2025.June.10 Ver1.5.9 Fixed config saving
+// 2026.December.14 Ver1.5.10 Validate message speeds and apply global options after a save loads
+// 2026.December.14 Ver1.5.11 Synchronize fullscreen with the browser and restore it after a user gesture if required
+// 2026.December.14 Ver1.5.12 Apply the configured text speed with Skipping Messages in either plugin order
+// 2026.December.17 Ver1.5.13 Read the current game switches and variables when rebuilding the options window
 
 /*:
  * @target MZ
- * @plugindesc v1.5.9 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.13 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -116,7 +120,8 @@
  *
  * You can also add the Fullscreen command to the options menu and input any name for it.
  * If you enable the Remember option in the Fullscreen structure, the plugin will remember the state of the fullscreen (even if the option is hidden from the options menu).
- * That is, if the fullscreen was turned on, when restarting the game will start in fullscreen!
+ * The game restores fullscreen at startup. If a browser requires interaction,
+ * the switch happens on the first eligible key press or pointer action.
  *
  * The Window State option allows you to remember the size and state of the window: normal or maximized!
  *
@@ -134,13 +139,18 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.9 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.13 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options
@@ -236,7 +246,9 @@
  *
  * Вы также можете добавить опцию Полного экрана в меню настроек и ввести для неё любое название.
  * Если вы включите опцию Remember в структуре Полного экрана, плагин запомнит состояние полноэкранного режима (даже если опция скрыта в меню настроек).
- * То есть, если был включен полноэкранный режим, то при перезапуске игра запустится в полноэкранном режиме!
+ * Игра восстанавливает полноэкранный режим при запуске. Если браузер требует
+ * взаимодействия с игроком, режим включится при первом подходящем нажатии клавиши
+ * или действии указателя.
  *
  * Опция Состояния окна позволяет запоминать размеры и состояние окна: нормальный или максимизированный!
  *
@@ -254,8 +266,13 @@
  * Телеграм: olekolegovich
  * 
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
  
 /*~struct~Option:
@@ -672,8 +689,10 @@
     var statusTextWidth = Number(parameters["statusTextWidth"]) || 0;
     var optionsWindowMaxVisibleCommands = Number(parameters["optionsWindowMaxVisibleCommands"]) || 0;
     
-    var messageSpeedValue = messageSpeedOption[5];
-    var messageSpeedMinValue = getMinMessageSpeedValue();
+    const namedMessageSpeeds = messageSpeedOption[7]
+        ? Object.keys(messageSpeedOption[6]).map(Number).sort((a, b) => a - b)
+        : [];
+    var messageSpeedValue = normalizeMessageSpeed(messageSpeedOption[5]);
     
     setCustomOptionsDictionaries();
 
@@ -763,7 +782,7 @@
         }
         
         let def = Number(dict["DefaultSpeed"]) || 10;
-        if (def < 1 || def > max + 1) {
+        if (def < 1 || def > max) {
             def = max;
         }
 
@@ -772,15 +791,21 @@
         
         if (dict["SpeedNames"]) {
             try {
-                const speedNamesArray = JSON.parse(dict["SpeedNames"]);
+                const speedNamesArray = typeof dict["SpeedNames"] === "string"
+                    ? JSON.parse(dict["SpeedNames"])
+                    : dict["SpeedNames"];
 
                 if (Array.isArray(speedNamesArray)) {
                     for (let i = 0; i < speedNamesArray.length; ++i) {
-                        const pair = JSON.parse(speedNamesArray[i]);
-                        speedNames[pair.value] = pair.name;
+                        const entry = speedNamesArray[i];
+                        const pair = typeof entry === "string" ? JSON.parse(entry) : entry;
+                        const value = Number(pair.value);
+                        if (Number.isInteger(value) && value >= 1 && value <= max && pair.name) {
+                            speedNames[value] = pair.name;
+                        }
                     }
 
-                    skipSpeedsWithoutNames = dict["SkipSpeedsWithoutNames"] == "true" && speedNamesArray.length > 0;
+                    skipSpeedsWithoutNames = dict["SkipSpeedsWithoutNames"] == "true" && Object.keys(speedNames).length > 0;
                 }
             } catch {
                 throw new Error("Couldn't parse the 'Speed names' parameter. Fix the Phileas_OptionsManager plugin parameters.");
@@ -790,12 +815,12 @@
         return [dict["AddMessageSpeed"] == "true", dict["MessageSpeedOptionName"], pos, dict["Remember"] == "true", max, def, speedNames, skipSpeedsWithoutNames];
     }
 
-    function getMinMessageSpeedValue() {
-        if (!messageSpeedOption[7]) {
-            return 1;
+    function normalizeMessageSpeed(value) {
+        const speed = getClamp(Number(value) || messageSpeedOption[5], 1, messageSpeedOption[4]);
+        if (namedMessageSpeeds.length > 0) {
+            return namedMessageSpeeds.find(named => named >= speed) ?? namedMessageSpeeds.at(-1);
         }
-
-        return Object.entries(messageSpeedOption[6]).sort(([,a], [,b]) => a - b)[0][0];
+        return speed;
     }
 
     function parseAlwaysDashOption(par) {
@@ -848,7 +873,7 @@
     }
 
     Window_Options.prototype.addFullscreenOption = function(pos) {
-        if (fullscreenOption[0] === true && fullscreenOption[2] == pos) {
+        if (fullscreenOption[0] === true && fullscreenOption[2] == pos && this.findSymbol("fullscreen") < 0) {
             this.addCommand(fullscreenOption[1], "fullscreen");
         }
     };
@@ -867,25 +892,23 @@
     };
 
     Window_Options.prototype.updateMessageSpeed = function(offset, wrap) {
-        messageSpeedValue += offset;
-
-        if (messageSpeedValue > (messageSpeedOption[4]) && wrap) {
-            messageSpeedValue = messageSpeedMinValue;
-        } else {
-            messageSpeedValue = getClamp(messageSpeedValue, messageSpeedMinValue, messageSpeedOption[4]);
+        if (namedMessageSpeeds.length > 0) {
+            const index = namedMessageSpeeds.indexOf(messageSpeedValue) + offset;
+            messageSpeedValue = wrap && index >= namedMessageSpeeds.length
+                ? namedMessageSpeeds[0]
+                : namedMessageSpeeds[getClamp(index, 0, namedMessageSpeeds.length - 1)];
+            return;
         }
+        const nextSpeed = messageSpeedValue + offset;
+        messageSpeedValue = wrap && nextSpeed > messageSpeedOption[4]
+            ? 1
+            : getClamp(nextSpeed, 1, messageSpeedOption[4]);
     };
     
     Window_Options.prototype.changeMessageSpeed = function(symbol, forward, wrap) {
         const offset = (forward ? 1 : -1);
         this.updateMessageSpeed(offset, wrap);
 
-        if (messageSpeedOption[7]) {
-            while (!messageSpeedOption[6][messageSpeedValue]) {
-                this.updateMessageSpeed(offset, wrap);
-            }
-        }
-        
         this.changeValue("messageSpeedVolume", messageSpeedValue);
     };
     
@@ -903,45 +926,51 @@
                 break;
         }
         
-        for (let i = 0; i < arr.length; ++i) {
-            this.addCommand(arr[i][1], arr[i][0]);
-            let co = customOptions[arr[i][0]];
-            let n = co[1];
-            let value = this.getConfigValue(arr[i][0]);
-            if (value == undefined) {
-                if (arr[i][2] === true) {
-                    value = $gameSwitches.value(n);
-                }
-                else {
-                    const varValue = $gameVariables.value(n);
-                    if (varValue < co[2]) {
-                        $gameVariables.setValue(n, co[2]);
-                    }
-                    else if (varValue > co[3]) {
-                        $gameVariables.setValue(n, co[3]);
-                    }
-                    
-                    value = $gameVariables.value(n);
-                }
-                
-                this.changeValue(arr[i][0], value);
+        for (const [symbol, name, isSwitch] of arr) {
+            this.addCommand(name, symbol);
+            const [, id, min, max] = customOptions[symbol];
+            if (isSwitch) {
+                this.setConfigValue(symbol, $gameSwitches.value(id));
+            } else {
+                const value = $gameVariables.value(id);
+                if (value < min) $gameVariables.setValue(id, min);
+                else if (value > max) $gameVariables.setValue(id, max);
+                this.setConfigValue(symbol, $gameVariables.value(id));
             }
         }
     };
 
-    Window_Options.prototype.phileasProcessOk = function(method) {
+    function isFullscreen() {
+        return !!(document.fullscreenElement || Graphics._isFullScreen());
+    }
+
+    Graphics.phileasSetFullscreen ??= function(enabled) {
+        const target = enabled ? document.body : document;
+        const request = enabled ? target.requestFullscreen : target.exitFullscreen;
+        if (request) {
+            return Promise.resolve(request.call(target))
+                .catch(error => console.warn("Could not change fullscreen mode:", error));
+        }
+        return enabled ? this._requestFullScreen() : this._cancelFullScreen();
+    };
+
+    Window_Options.prototype.phileasProcessOk = function(method, fullscreen) {
         const index = this.index();
         const symbol = this.commandSymbol(index);
         if (symbol == "fullscreen") {
-            Graphics._switchFullScreen();
+            const current = isFullscreen();
+            const requested = fullscreen ?? !current;
+            if (current !== requested) {
+                Graphics.phileasSetFullscreen(requested);
+                this.playCursorSound();
+            }
         }
         else {
-            let opt = customOptions[symbol];
-            if (opt != undefined && opt[0] == true) {
-                $gameSwitches.setValue(opt[1], !$gameSwitches.value(opt[1]));
-            }
-            
             method.call(this);
+            const opt = customOptions[symbol];
+            if (opt != undefined && opt[0] == true) {
+                $gameSwitches.setValue(opt[1], this.getConfigValue(symbol));
+            }
         }
     };
 
@@ -1057,12 +1086,12 @@
 
     const Origin_Window_Options_cursorRight = Window_Options.prototype.cursorRight;
     Window_Options.prototype.cursorRight = function() {
-        this.phileasProcessOk(Origin_Window_Options_cursorRight);
+        this.phileasProcessOk(Origin_Window_Options_cursorRight, true);
     };
     
     const Origin_Window_Options_cursorLeft = Window_Options.prototype.cursorLeft;
     Window_Options.prototype.cursorLeft = function() {
-        this.phileasProcessOk(Origin_Window_Options_cursorLeft);
+        this.phileasProcessOk(Origin_Window_Options_cursorLeft, false);
     };
     
     Window_Options.prototype.statusText = function(index) {
@@ -1072,7 +1101,7 @@
             return speedName ? speedName : messageSpeedValue;
         }
 
-        const value = this.getConfigValue(symbol);
+        const value = symbol === "fullscreen" ? isFullscreen() : this.getConfigValue(symbol);
 
         if (symbol == "alwaysDash" && !alwaysDashOption.defaultStatusText) {
             return value
@@ -1110,23 +1139,21 @@
         return statusTextWidth;
     };
     
-    const Origin_switchFullscreen = Graphics._switchFullScreen;
-    Graphics._switchFullScreen = function() {
-        if (SceneManager._scene instanceof Scene_Options) {
-            for (let i = 0; i < SceneManager._scene._windowLayer.children.length; ++i) {
-                if (SceneManager._scene._windowLayer.children[i] instanceof Window_Options) {
-                    SceneManager._scene._windowLayer.children[i].changeValue("fullscreen", !ConfigManager["fullscreen"]);
-                    break;
-                }
-            }
-        }
-        else {
-            ConfigManager["fullscreen"] = !ConfigManager["fullscreen"];
-        }
+    let lastFullscreenState = isFullscreen();
+    function onFullscreenChange() {
+        const fullscreen = isFullscreen();
+        if (lastFullscreenState === fullscreen) return;
+        lastFullscreenState = fullscreen;
+        ConfigManager["fullscreen"] = fullscreen;
 
-        ConfigManager.save();
-        Origin_switchFullscreen.call(this);
-    };
+        const window = SceneManager._scene?._optionsWindow;
+        const index = window?.findSymbol("fullscreen") ?? -1;
+        if (index >= 0) window.redrawItem(index);
+        if (fullscreenOption[3]) ConfigManager.save();
+    }
+    for (const event of ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange"]) {
+        document.addEventListener(event, onFullscreenChange);
+    }
 
     const Origin_onWindowResize = Graphics._onWindowResize;
     Graphics._onWindowResize = function() {
@@ -1155,12 +1182,12 @@
         const switches = $gameSwitches ? $gameSwitches : new Game_Switches();
         const variables = $gameVariables ? $gameVariables : new Game_Variables();
 
+        config.phileasCustomOption = {};
         for (let tag in customOptions) {
-            let opt = customOptions[tag];
-            customOptions[tag].push(opt[0] ? switches.value(opt[1]) : variables.value(opt[1]));
+            const opt = customOptions[tag];
+            const value = opt[0] ? switches.value(opt[1]) : variables.value(opt[1]);
+            config.phileasCustomOption[tag] = [...opt, value];
         }
-        
-        config.phileasCustomOption = customOptions;
         return config;
     };
     
@@ -1178,7 +1205,7 @@
         }
         
         if (config.messageSpeed != undefined) {
-            messageSpeedValue = config.messageSpeed;
+            messageSpeedValue = normalizeMessageSpeed(config.messageSpeed);
         }
         
         ConfigManager["windowWidth"] = config.screenWidth || $dataSystem.advanced.screenWidth;
@@ -1195,6 +1222,29 @@
         Origin_applyData.call(this, config);
     };
     
+    const fullscreenGestureEvents = ["keydown", "pointerdown", "pointerup"];
+
+    function enterFullscreenOnGesture(event) {
+        if (!event.isTrusted || navigator.userActivation?.isActive === false) return;
+        for (const type of fullscreenGestureEvents) {
+            document.removeEventListener(type, enterFullscreenOnGesture, true);
+        }
+        // The engine's F4 handler already requests fullscreen.
+        if (event.code !== "F4" && !isFullscreen()) Graphics.phileasSetFullscreen(true);
+    }
+
+    function restoreFullscreen() {
+        if (isFullscreen()) return;
+        if (!Utils.isNwjs() && navigator.userActivation?.isActive === false) {
+            if (document.fullscreenEnabled === false) return;
+            for (const type of fullscreenGestureEvents) {
+                document.addEventListener(type, enterFullscreenOnGesture, true);
+            }
+        } else {
+            Graphics.phileasSetFullscreen(true);
+        }
+    }
+
     const Origin_SceneBoot_start = Scene_Boot.prototype.start;
     Scene_Boot.prototype.start = function() {
         Origin_SceneBoot_start.call(this);
@@ -1202,9 +1252,7 @@
             ConfigManager["fullscreen"] = fullscreenOption[4];
         }
 
-        if (ConfigManager["fullscreen"] === true) {
-            Graphics._requestFullScreen();
-        }
+        if (ConfigManager["fullscreen"] === true) restoreFullscreen();
     };
     
     const Origin_SceneBoot_resizeScreen = Scene_Boot.prototype.resizeScreen;
@@ -1221,31 +1269,43 @@
         Origin_SceneBoot_resizeScreen.call(this);
     };
     
+    function applyCustomOptions(rememberSaveValue) {
+        for (let tag in customOptions) {
+            let opt = customOptions[tag];
+            const value = ConfigManager[tag];
+            const target = opt[0] ? $gameSwitches : $gameVariables;
+            if (value !== undefined) {
+                target.setValue(opt[1], value);
+            } else if (rememberSaveValue) {
+                ConfigManager[tag] = target.value(opt[1]);
+            }
+        }
+    }
+
     const Origin_createGameObjects = DataManager.createGameObjects;
     DataManager.createGameObjects = function() {
         Origin_createGameObjects.call(this);
-        for (let tag in customOptions) {
-            let opt = customOptions[tag];
-            if (opt[0] === true) {
-                $gameSwitches.setValue(opt[1], ConfigManager[tag]);
-            }
-            else {
-                $gameVariables.setValue(opt[1], ConfigManager[tag]);
-            }
-        }
+        applyCustomOptions(false);
     };
 
-    const Origin_updateShowFast = Window_Message.prototype.updateShowFast;
-    Window_Message.prototype.updateShowFast = function() {
-        if (messageSpeedOption[4] == messageSpeedValue) {
+    const Origin_extractSaveContents = DataManager.extractSaveContents;
+    DataManager.extractSaveContents = function(contents) {
+        Origin_extractSaveContents.call(this, contents);
+        applyCustomOptions(true);
+    };
+
+    const Origin_shouldBreakHere = Window_Message.prototype.shouldBreakHere;
+    Window_Message.prototype.shouldBreakHere = function(textState) {
+        const delay = messageSpeedOption[4] - messageSpeedValue;
+        if (delay === 0) {
             this._showFast = true;
         }
-    
-        Origin_updateShowFast.call(this);
 
-        if (!this._anim && !this._showFast && messageSpeedValue < messageSpeedOption[4]) {
-            this.startWait(messageSpeedOption[4] - messageSpeedValue - 1);
+        const shouldBreak = Origin_shouldBreakHere.call(this, textState);
+        if (shouldBreak && delay > 1 && !this._anim && !this._showFast && !this._lineShowFast && !this.isWaiting()) {
+            this.startWait(delay - 1);
         }
+        return shouldBreak;
     };
-    
+
 }());

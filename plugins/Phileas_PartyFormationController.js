@@ -4,10 +4,11 @@
 // [Update History]
 // 2024.April.13 Ver1.0.0 First Release
 // 2024.August.21 Ver1.0.1 Fixed typo
+// 2026.December.14 Ver1.0.2 Keep locked positions scoped to party formation and saved games
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Managing the swap of actors
+ * @plugindesc v1.0.2 Managing the swap of actors
  * @author Phileas
  *
  * @param enableSwitch
@@ -20,7 +21,7 @@
  * @text Save command state
  * @type boolean
  * @default true
- * @desc If true, the movement state will be restored when the save is loaded. Relevant if you use the plugin command.
+ * @desc Restores the controller's on/off state when loading a save. Applies to the Enable and Disable commands.
  * 
  * @param defaultLock
  * @text Locked positions by default
@@ -61,16 +62,18 @@
  * - Lock - locks the specified positions
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Управление перестановкой героев
+ * @plugindesc v1.0.2 Управление перестановкой героев
  * @author Phileas
  *
  * @param enableSwitch
@@ -83,7 +86,7 @@
  * @text Сохранить состояние команды
  * @type boolean
  * @default true
- * @desc Если true, состояние движения будет восстаналиваться при загрузке сохранения. Актуально, если вы используете команду плагина.
+ * @desc Восстанавливает состояние команд "Включить" и "Выключить" при загрузке сохранения.
  * 
  * @param defaultLock
  * @text Заблокированные позиции по умолчанию
@@ -123,11 +126,13 @@
  * - Заблокировать - блокирует указанные места
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -138,7 +143,8 @@
     var parameters = PluginManager.parameters("Phileas_PartyFormationController");
     var enableSwitch = parameters["enableSwitch"] || 0;
     var saveState = parameters["saveState"] == "true";
-    var lockedPositions = JSON.parse(parameters["defaultLock"]).map(element => parseInt(element, 10));
+    const defaultLockedPositions = JSON.parse(parameters["defaultLock"] || "[]").map(Number);
+    var lockedPositions = defaultLockedPositions.slice();
     var enable = false;
 
     PluginManager.registerCommand("Phileas_PartyFormationController", "enablePartyFormationController", enablePartyFormationController);
@@ -150,7 +156,7 @@
     }
 
     function disablePartyFormationController() {
-        enable = true;
+        enable = false;
     }
 
     function setLockedPositions(params) {
@@ -163,6 +169,7 @@
     DataManager.setupNewGame = function() {
         Origin_setupNewGame.call(this);
         enable = false;
+        lockedPositions = defaultLockedPositions.slice();
     };
 
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -170,6 +177,7 @@
         let contents = Origin_makeSaveContents.call(this);
         if (saveState) {
             contents.phileasEnablePartyFormationController = enable;
+            contents.phileasPartyFormationLockedPositions = lockedPositions.slice();
         }
             
         return contents;
@@ -178,21 +186,21 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            stopPlayer = contents.phileasEnablePartyFormationController || false;
-        }
+        enable = saveState && contents.phileasEnablePartyFormationController === true;
+        const savedPositions = contents.phileasPartyFormationLockedPositions;
+        lockedPositions = saveState && Array.isArray(savedPositions)
+            ? savedPositions.slice()
+            : defaultLockedPositions.slice();
     };
     
     const Origin_isCurrentItemEnabled= Window_MenuStatus.prototype.isCurrentItemEnabled;
     Window_MenuStatus.prototype.isCurrentItemEnabled = function() {
-        if ((enable || enableSwitch > 0 && $gameSwitches.value(enableSwitch) == true)
+        if (this._formationMode && (enable || enableSwitch > 0 && $gameSwitches.value(enableSwitch) == true)
             && lockedPositions.includes(this.index() + 1) === true) {
             
-            SoundManager.playBuzzer();
             return false;
         }
     
         return Origin_isCurrentItemEnabled.call(this);
     };
 }());
-    

@@ -3,10 +3,14 @@
 //=============================================================================
 // [Update History]
 // 2026.February.14 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Serialize global writes and load global values before applying them
+// 2026.December.14 Ver1.0.2 Await global writes in events and preserve the active game when a write fails
+// 2026.December.14 Ver1.0.3 Capture global and slot data together, roll back failed writes, and isolate cached values
+// 2026.December.17 Ver1.0.4 Recover the previous globals, slot, and catalog after an interrupted save
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.4 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -141,21 +145,21 @@
  * This plugin was created as an alternative to CGMZ_GlobalData
  * due to several issues in CGMZ, specifically:
  * 1) Save files become outdated when you change the list of global
- *    switches or variablesin the plugin parameters.
+ *    switches or variables in the plugin parameters.
  * 2) CGMZ_GlobalData required the CGMZ_Core plugin, which conflicted
- *    with some of my plugins,including Phileas`s Skipping Messages.
+ *    with some of my plugins, including Phileas' Skipping Messages.
  * 3) The save command in CGMZ_GlobalData starts an asynchronous process
  *    and does not wait for it to finish. There is no guarantee that
  *    the global file will be saved before the game process ends.
  *    This is especially critical in browser builds, where saving
  *    is performed to local web storage (localforage).
  * 
- * All of these issues have been fixed in this plugin.
- * My plugin is standalone, does not conflict with other plugins,
- * and saves data more reliably.
+ * This plugin works independently and queues writes to its global file.
  *
- * My plugin saves data on game exit and whenever
- * the game attempts to save or load.
+ * It saves global data on game exit or restart, on standard saves and loads,
+ * and when saving or loading during play with Phileas' Quick Save or Save Manager.
+ * A failed global write aborts the save or load operation.
+ * If a slot save is interrupted, the next startup restores the previous save.
  * 
  * However, I cannot guarantee that data will be saved
  * if the game process is terminated abruptly via Task Manager
@@ -165,6 +169,7 @@
  *
  * Command:
  *     Save Data
+ *     The event waits for the write to finish.
  * Script:
  *     GlobalDataManager.saveData();
  * 
@@ -238,17 +243,18 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial
- * and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.4 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *
@@ -385,20 +391,22 @@
  * Этот плагин был разработан как аналог плагина CGMZ_GlobalData
  * из-за ряда проблем в CGMZ, а именно:
  * 1) Сохранения становятся неактуальными при изменении списка
- *    глобальных переключателейили переменных в параметрах плагина.
+ *    глобальных переключателей или переменных в параметрах плагина.
  * 2) CGMZ_GlobalData требовал включения плагина CGMZ_Core, который
- *    конфликтовал с рядом моих плагинов, включая Phileas`s Skipping Messages.
+ *    конфликтовал с рядом моих плагинов, включая Phileas' Skipping Messages.
  * 3) Команда сохранения данных в CGMZ_GlobalData запускает асинхронный процесс
  *    и не ждёт его завершения. Нет гарантии, что глобальный файл сохранится до
  *    завершения процесса игры. Это особенно критично при запуске в браузере,
  *    так как сохранение происходит в локальное веб-хранилище (localforage).
  * 
- * Все перечисленные проблемы были исправлены в этом плагине.
- * Мой плагин работает автономно, не конфликтует с другими плагинами
- * и более корректно сохраняет данные.
+ * Плагин работает автономно и последовательно записывает глобальные данные.
  * 
- * Мой плагин сохраняет данные при завершении игры
- * и при попытке сохранить или загрузить игру.
+ * Плагин сохраняет данные при выходе из игры и перезапуске, при штатном
+ * сохранении и загрузке, а также при сохранении и загрузке во время игры
+ * через Phileas' Quick Save и Save Manager.
+ * Ошибка записи глобальных данных прерывает сохранение или загрузку.
+ * После прерывания записи слота следующий запуск восстановит состояние,
+ * которое было до начала сохранения.
  * Однако я не могу гарантировать сохранение данных при внезапном завершении
  * процесса игры через диспетчер задач или при закрытии вкладки браузера с игрой.
  * 
@@ -406,6 +414,7 @@
  * 
  * Команда:
  *     Сохранить данные
+ *     Событие ждёт завершения записи.
  * Скрипт:
  *     GlobalDataManager.saveData();
  * 
@@ -479,12 +488,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих
- * и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
  "use strict";
@@ -496,35 +506,152 @@ function GlobalDataManager() {
     throw new Error("This is a static class");
 }
 
-GlobalDataManager.saveData = function() {
+GlobalDataManager.saveData = async function() {
+    if (!$gameSwitches || !$gameVariables) return this.loadData();
     const content = this.makeGlobalSaveContent();
+    return this.queueWrite(async () => {
+        const result = await StorageManager.saveObject(this._globalSaveFileName, content);
+        this.rememberWrittenContent(content);
+        return result;
+    });
+};
+
+GlobalDataManager.withSaveLock = function(operation) {
+    if (!StorageManager.isLocalMode() && navigator.locks) {
+        return navigator.locks.request(StorageManager.forageKey(this._transactionName), operation);
+    }
+    return operation();
+};
+
+GlobalDataManager.queueWrite = function(operation) {
+    const pending = this._saveQueue.catch(() => {}).then(() => this.withSaveLock(async () => {
+        await this.recoverSaveTransaction();
+        return operation();
+    }));
+    this._saveQueue = pending;
+    pending.catch(error => console.warn("Phileas Global Data could not save:", error));
+    return pending;
+};
+
+GlobalDataManager.rememberWrittenContent = function(content) {
     this._cachedContent = content;
+    this._loaded = true;
+};
 
-    this._saveQueue = this._saveQueue
-        .then(() => StorageManager.saveObject(this._globalSaveFileName, content))
-        .catch((e) => {
-            console.warn(`[Phileas's] Global data saving failed`, e);
-            return 0;
-        });
+GlobalDataManager.checkActiveSystem = function(system) {
+    if (system !== $gameSystem) {
+        throw new Error("The active game changed before the slot could be saved.");
+    }
+};
 
-    return this._saveQueue;
+// File Manager versions that still write the slot themselves use this hook.
+GlobalDataManager.saveBeforeSlot = async function(system) {
+    this.checkActiveSystem(system);
+    await this.saveData();
+    this.checkActiveSystem(system);
+};
+
+GlobalDataManager.loadZipIfPresent = function(name) {
+    if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return Promise.resolve(null);
+    return StorageManager.loadZip(name);
+};
+
+GlobalDataManager.writeSaveTransaction = async function(backups) {
+    const name = this._transactionName;
+    if (!StorageManager.isLocalMode()) return StorageManager.saveObject(name, backups);
+
+    // Publish the journal only after its full contents are on disk.
+    const zip = await StorageManager.jsonToZip(await StorageManager.objectToJson(backups));
+    const path = StorageManager.filePath(name);
+    const temporary = path + ".tmp";
+    StorageManager.fsMkdir(StorageManager.fileDirectoryPath());
+    StorageManager.fsWriteFile(temporary, zip);
+    StorageManager.fsRename(temporary, path);
+};
+
+GlobalDataManager.restoreSaveTransaction = async function(backups) {
+    for (const [name, zip] of backups.slice().reverse()) {
+        if (zip == null) await StorageManager.remove(name);
+        else await StorageManager.saveZip(name, zip);
+    }
+    await StorageManager.remove(this._transactionName);
+};
+
+GlobalDataManager.recoverSaveTransaction = async function() {
+    const zip = await this.loadZipIfPresent(this._transactionName);
+    if (zip == null) return;
+    const json = await StorageManager.zipToJson(zip);
+    const backups = await StorageManager.jsonToObject(json);
+    await this.restoreSaveTransaction(backups);
+};
+
+GlobalDataManager.saveSlot = async function(saveName, savefileId) {
+    const system = $gameSystem;
+    const numbered = savefileId !== undefined;
+    // The stock save contents reference live game objects. Capture both
+    // save files and the catalog entry before running any asynchronous work.
+    const contents = JsonEx.makeDeepCopy(DataManager.makeSaveContents());
+    const globalContent = this.makeGlobalSaveContent();
+    const info = numbered ? DataManager.makeSavefileInfo() : null;
+
+    return this.queueWrite(async () => {
+        const catalog = DataManager._globalInfo;
+        if (numbered && !Array.isArray(catalog)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+        const files = [[this._globalSaveFileName, globalContent], [saveName, contents]];
+        if (numbered) {
+            const updatedCatalog = catalog.slice();
+            updatedCatalog[savefileId] = info;
+            files.push(["global", updatedCatalog]);
+        }
+
+        const backups = await Promise.all(files.map(async ([name]) => [name, await this.loadZipIfPresent(name)]));
+        this.checkActiveSystem(system);
+
+        // A restart can interrupt any of the writes below. Keep the old files
+        // until every write has succeeded, so boot can restore the same save.
+        await this.writeSaveTransaction(backups);
+        try {
+            for (const [name, content] of files) {
+                this.checkActiveSystem(system);
+                await StorageManager.saveObject(name, content);
+            }
+            this.checkActiveSystem(system);
+            await StorageManager.remove(this._transactionName);
+        } catch (error) {
+            try {
+                await this.restoreSaveTransaction(backups);
+            } catch (restoreError) {
+                console.error("Could not roll back an interrupted save:", restoreError);
+            }
+            throw error;
+        }
+
+        if (numbered) catalog[savefileId] = info;
+        this.rememberWrittenContent(globalContent);
+        return 0;
+    });
 };
 
 GlobalDataManager.loadData = function() {
-    if (this._cachedContent) {
-        this.extractGlobalSaveContent();
-        return;
+    if (this._loaded) {
+        if (this._cachedContent) this.extractGlobalSaveContent();
+        return Promise.resolve();
     }
 
-    StorageManager.loadObject(this._globalSaveFileName)
-        .then(content => {
+    const name = this._globalSaveFileName;
+    this._loadPromise ??= (async () => {
+        if (StorageManager.isLocalMode() && !StorageManager.localFileExists(name)) return;
+        const content = await StorageManager.loadObject(name);
+        if (!this._loaded && content && Array.isArray(content.switches) && Array.isArray(content.variables)) {
             this._cachedContent = content;
             this.extractGlobalSaveContent();
-            return 0;
-        })
-        .catch((e) => {
-            console.warn(`[Phileas's] Global data loading failed`, e);
-        });
+        }
+    })().catch(error => console.warn("Phileas Global Data could not load:", error)).finally(() => {
+        this._loaded = true;
+    });
+    return this._loadPromise;
 };
 
 GlobalDataManager.addSwitchData = function(key, switchId) {
@@ -590,23 +717,23 @@ GlobalDataManager.clearAllData = function() {
 };
 
 GlobalDataManager.makeGlobalSaveContent = function() {
-    return {
+    return JsonEx.makeDeepCopy({
         switches: $gameSwitches._data,
         variables: $gameVariables._data,
         data: this._data
-    };
+    });
 };
 
 GlobalDataManager.extractGlobalSaveContent = function() {
-    const content = this._cachedContent;
-    this._data = content.data;
+    const content = JsonEx.makeDeepCopy(this._cachedContent);
+    this._data = content.data ?? {};
 
-    if (!$gameSwitches || !$gameVariables || !this._globalSwitchIds || !this._globalVariableIds) {
+    if (!$gameSwitches || !$gameVariables) {
         return;
     }
 
-    this._globalSwitchIds.forEach((id) => $gameSwitches.setValue(id, content.switches[id]));
-    this._globalVariableIds.forEach((id) => $gameVariables.setValue(id, content.variables[id]));
+    this._globalSwitchIds.forEach(id => $gameSwitches.setValue(id, content.switches[id] ?? false));
+    this._globalVariableIds.forEach(id => $gameVariables.setValue(id, content.variables[id] ?? 0));
 };
 
 GlobalDataManager.flush = function() {
@@ -618,11 +745,13 @@ GlobalDataManager.flush = function() {
  */
 GlobalDataManager._data = {};
 
-GlobalDataManager._globalSwitchIds = null;
-GlobalDataManager._globalVariableIds = null;
+GlobalDataManager._globalSwitchIds = [];
+GlobalDataManager._globalVariableIds = [];
 
 GlobalDataManager._saveQueue = Promise.resolve();
 GlobalDataManager._cachedContent = null;
+GlobalDataManager._loadPromise = null;
+GlobalDataManager._loaded = false;
 
 GlobalDataManager._type = {
     SWITCH: 0,
@@ -632,6 +761,8 @@ GlobalDataManager._type = {
 };
 
 GlobalDataManager._globalSaveFileName = "phileas_global";
+// StorageManager adds its own extension. Named slots cannot end with a dot.
+GlobalDataManager._transactionName = "phileas_global_transaction.";
 
 
  (function() {
@@ -645,6 +776,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     const $parameters = PluginManager.parameters("Phileas_GlobalData");
     GlobalDataManager._globalSwitchIds = parsePluginParamArray($parameters["globalSwitches"]);
     GlobalDataManager._globalVariableIds = parsePluginParamArray($parameters["globalVariables"]);
+    const pendingCommandWrites = new WeakMap();
 
 
 //-----------------------------------------------------------------------------
@@ -661,7 +793,15 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
     PluginManager.registerCommand("Phileas_GlobalData", "clearAllData", clearAllData);
 
     function saveData() {
-        GlobalDataManager.saveData();
+        const pending = GlobalDataManager.saveData();
+        if (!(this instanceof Game_Interpreter)) return;
+
+        pendingCommandWrites.set(this, pending);
+        this.setWaitMode("phileasGlobalData");
+        const finish = () => {
+            if (pendingCommandWrites.get(this) === pending) pendingCommandWrites.delete(this);
+        };
+        pending.then(finish, finish);
     }
 
     function addSwitchData(params) {
@@ -715,7 +855,7 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     function parsePluginParamArray(data) {
         if (data == undefined) {
-            return null;
+            return [];
         }
         
         const arr = JSON.parse(data);
@@ -735,26 +875,47 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     const Original_SceneManager_exit = SceneManager.exit;
     SceneManager.exit = function() {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_SceneManager_exit.call(this));
+        GlobalDataManager.saveData().catch(() => {}).then(() => Original_SceneManager_exit.call(this));
     };
 
     const Original_SceneManager_reloadGame = SceneManager.reloadGame;
     SceneManager.reloadGame = function() {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_SceneManager_reloadGame.call(this));
+        GlobalDataManager.saveData().catch(() => {}).then(() => Original_SceneManager_reloadGame.call(this));
     };
 
     const Original_DataManager_saveGame = DataManager.saveGame;
-    DataManager.saveGame = function(savefileId) {
-        GlobalDataManager.saveData();
-        return GlobalDataManager.flush().then(() => Original_DataManager_saveGame.call(this, savefileId));
+    DataManager.saveGame = function(savefileId, beforeSave) {
+        if (globalThis.Phileas_FileManager?.handlesGlobalDataSave) {
+            return Original_DataManager_saveGame.call(this, savefileId, beforeSave);
+        }
+        beforeSave?.();
+        return GlobalDataManager.saveSlot(this.makeSavename(savefileId), savefileId);
     };
 
+    const Original_Game_Interpreter_updateWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        if (this._waitMode === "phileasGlobalData") {
+            if (pendingCommandWrites.has(this)) return true;
+            this._waitMode = "";
+        }
+        return Original_Game_Interpreter_updateWaitMode.call(this);
+    };
+
+    let recoveryError;
     const Original_DataManager_loadGlobalInfo = DataManager.loadGlobalInfo;
     DataManager.loadGlobalInfo = function() {
-        Original_DataManager_loadGlobalInfo.call(this);
-        GlobalDataManager.loadData();
+        GlobalDataManager.withSaveLock(() => GlobalDataManager.recoverSaveTransaction()).then(() => {
+            Original_DataManager_loadGlobalInfo.call(this);
+            return GlobalDataManager.loadData();
+        }).catch(error => {
+            recoveryError = error;
+        });
+    };
+
+    const Original_DataManager_isGlobalInfoLoaded = DataManager.isGlobalInfoLoaded;
+    DataManager.isGlobalInfoLoaded = function() {
+        if (recoveryError) throw recoveryError;
+        return Original_DataManager_isGlobalInfoLoaded.call(this) && GlobalDataManager._loaded;
     };
 
     const Original_DataManager_setupNewGame= DataManager.setupNewGame;
@@ -774,8 +935,10 @@ GlobalDataManager._globalSaveFileName = "phileas_global";
 
     const Original_Scene_Load_executeLoad = Scene_Load.prototype.executeLoad;
     Scene_Load.prototype.executeLoad = function(savefileId) {
-        GlobalDataManager.saveData();
-        GlobalDataManager.flush().finally(() => Original_Scene_Load_executeLoad.call(this, savefileId));
+        return GlobalDataManager.saveData().then(
+            () => Original_Scene_Load_executeLoad.call(this, savefileId),
+            () => this.onLoadFailure()
+        );
     };
 
 }());

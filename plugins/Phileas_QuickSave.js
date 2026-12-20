@@ -5,16 +5,21 @@
 // 2025.November.11 Ver1.0.0 First Release
 // 2025.November.21 Ver1.1.0 Added regular save and load buttons
 // 2025.November.30 Ver1.1.1 Fixed multiple menu openings
+// 2026.December.13 Ver1.1.2 Protect the running game when quick or numbered loading fails
+// 2026.December.14 Ver1.1.3 Wait for Global Data before replacing a named quick save or loading a game
+// 2026.December.14 Ver1.1.4 Capture numbered and named quick saves at the same time as Global Data
+// 2026.December.17 Ver1.1.5 Queue numbered quick saves with standard saves and require message state support to save during dialogue
+// 2026.December.20 Ver1.1.6 Guard regular saves during pending input and block quick loading during battle
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Quick save&load
+ * @plugindesc v1.1.6 Quick save&load
  * @author Phileas
  * 
  * 
  * @param saveFile
  * @text Quick Save File Name
- * @desc file0 is displayed in the save menu and can be used for auto-save when switching to the map
+ * @desc file0 shares the autosave slot. The Load menu displays it when autosave is enabled.
  * @default file0
  * 
  * 
@@ -157,14 +162,14 @@
  * 
  * @param regularSaveHotKeyNumber
  * @parent hotkeys
- * @text Default Save
+ * @text Regular Save
  * @desc Numeric key code. If 0, the hotkey will not work
  * @type number
  * @default 0
  * 
  * @param regularLoadHotKeyNumber
  * @parent hotkeys
- * @text Deafult Load
+ * @text Regular Load
  * @type number
  * @default 0
  * @desc Numeric key code. If 0, the hotkey will not work
@@ -184,11 +189,17 @@
  *    loaded using the quick load option.
  * 2) Quick save and load buttons
  *    To display the buttons, specify the pictures from the "img/system" folder for them.
- * 3) Keyboard shortcuts for quick save and download
+ * 3) Keyboard shortcuts for quick save and load
  *    Specify the numeric codes of the keyboard keys to be used
  *    for quick saving and loading. For example: 117 and 118 (these are F6 and F7).
+ *    Saving with the buttons or hotkeys is available on the map when saving is enabled.
+ *    Finish the current message or choice before quick saving unless Open Menu Plus
+ *    is handling the message state.
+ *    The regular Save button and hotkey follow the same rule during messages.
+ *    Quick loading is unavailable during battle.
  * 4) Similarly, you can configure the buttons and keys for regular saving and loading.
- *    Clicking on this button opens a default menu with a file selection.
+ *    These open the standard file selection screen from the map.
+ *    Load shortcuts are suspended while the Simple Input Window is active.
  * 
  *-----------------------------------------------------------------------------
  * 
@@ -200,22 +211,24 @@
  * Telegram: olekolegovich
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Быстрое сохранение и загрузка
+ * @plugindesc v1.1.6 Быстрое сохранение и загрузка
  * @author Phileas
  * 
  * 
  * @param saveFile
  * @text Название файла быстрого сохранения
- * @desc file0 отображается в меню сохранений и может использоваться для автосохранения при переходе на карту
+ * @desc file0 используется и для автосохранения. Он отображается в меню загрузки, если автосохранение включено.
  * @default file0
  * 
  * @param quickSaveButton
@@ -385,10 +398,16 @@
  * 2) Кнопки быстрого сохранения и загрузки
  *    Чтобы кнопки отображались, укажите для них картинки из папки "img/system".
  * 3) Горячие клавиши быстрого сохранения и загрузки
- *    Укажите числовые кода клавиш клавиатуры, которые будут использоваться
+ *    Укажите числовые коды клавиш, которые будут использоваться
  *    для быстрого сохранения и загрузки. Например: 117 и 118 (это F6 и F7).
+ *    Кнопки и клавиши сохранения работают на карте, когда сохранение разрешено.
+ *    Завершите диалог или выбор перед быстрым сохранением. Во время диалога
+ *    быстрое сохранение доступно, если Open Menu Plus сохраняет состояние окна.
+ *    Это правило действует и для обычного сохранения с карты.
+ *    Быстрая загрузка недоступна во время боя.
  * 4) Аналогично можно настроить кнопки и клавиши обычного сохранения и загрузки.
- *    При нажатии на такую кнопку откроется стандартное меню с выбором файла.
+ *    Они открывают стандартное окно выбора файла с карты.
+ *    Горячие клавиши загрузки отключены на время ввода в Simple Input Window.
  * 
  *-----------------------------------------------------------------------------
  *
@@ -400,11 +419,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
  "use strict";
@@ -418,7 +439,7 @@
 // Data
 
     const $parameters = PluginManager.parameters("Phileas_QuickSave");
-    const $saveFileName = $parameters["saveFile"];
+    const $saveFileName = $parameters["saveFile"] || "file0";
  
     const $quickSaveButton = {
         file: $parameters["quickSaveButtonFile"],
@@ -453,56 +474,281 @@
         regularSave: Number($parameters["regularSaveHotKeyNumber"] || 0),
         regularLoad: Number($parameters["regularLoadHotKeyNumber"] || 0)
     };
+    if (DataManager.phileasCatalogWrite === undefined) {
+        DataManager.phileasCatalogWrite = null;
+        const saveObject = StorageManager.saveObject;
+        StorageManager.saveObject = function(name, object) {
+            const pending = saveObject.call(this, name, object);
+            if (name === "global") {
+                DataManager.phileasCatalogWrite = pending;
+                pending.catch(error => console.error("Could not write the save catalog:", error));
+            }
+            return pending;
+        };
+    }
+
+    let quickSaveInProgress = null;
+    let quickLoadInProgress = null;
+
+    if (!DataManager.phileasQueueSaveOperation) {
+        let queue = Promise.resolve();
+        DataManager.phileasQueueSaveOperation = function(operation) {
+            const files = globalThis.Phileas_FileManager;
+            if (files?.queueSaveOperation) return files.queueSaveOperation(operation);
+            const pending = queue.then(operation);
+            queue = pending.catch(() => {});
+            return pending;
+        };
+    }
+
+    // This plugin also runs without File Manager.
+    DataManager.phileasWriteNumberedSlot ??= async function(savefileId, write) {
+        const globalInfo = this._globalInfo;
+        if (!Array.isArray(globalInfo)) {
+            throw new Error("Wait for the game to finish starting before writing a save.");
+        }
+
+        const saveName = this.makeSavename(savefileId);
+        const previousInfo = globalInfo.slice();
+        const previousZip = StorageManager.isLocalMode() && !StorageManager.localFileExists(saveName)
+            ? null
+            : await StorageManager.loadZip(saveName);
+        try {
+            return await write(saveName, globalInfo);
+        } catch (error) {
+            if (Object.prototype.hasOwnProperty.call(previousInfo, savefileId)) {
+                globalInfo[savefileId] = previousInfo[savefileId];
+            } else {
+                delete globalInfo[savefileId];
+            }
+            globalInfo.length = previousInfo.length;
+
+            const restoreSave = () => previousZip == null
+                ? StorageManager.remove(saveName)
+                : StorageManager.saveZip(saveName, previousZip);
+            for (const restore of [restoreSave, () => StorageManager.saveObject("global", previousInfo)]) {
+                try {
+                    await restore();
+                } catch (restoreError) {
+                    console.error("Could not roll back the save:", restoreError);
+                }
+            }
+            throw error;
+        }
+    };
+
+    if (!DataManager.phileasQueuesNumberedSaves) {
+        DataManager.phileasQueuesNumberedSaves = true;
+        const saveGame = DataManager.saveGame;
+        DataManager.saveGame = function(savefileId, beforeSave) {
+            if (globalThis.Phileas_FileManager?.queueSaveOperation || globalThis.GlobalDataManager?.saveSlot) {
+                return saveGame.call(this, savefileId, beforeSave);
+            }
+
+            const system = $gameSystem;
+            return this.phileasQueueSaveOperation(() => {
+                if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                return this.phileasWriteNumberedSlot(savefileId, async () => {
+                    if (system !== $gameSystem) throw new Error("The active game changed before the slot could be saved.");
+                    beforeSave?.();
+                    this.phileasCatalogWrite = null;
+                    const result = await saveGame.call(this, savefileId);
+                    await this.phileasCatalogWrite;
+                    return result;
+                });
+            });
+        };
+    }
+
+    function canSaveMessageState() {
+        if (!$gameMessage.isBusy()) return true;
+        if (!$gameTemp.getChoicesInterpreter) return false;
+        return !$gameMessage.isChoice() || !!$gameTemp.getChoicesInterpreter();
+    }
+
+    function isBattleActive() {
+        return $gameParty?.inBattle() || SceneManager._scene instanceof Scene_Battle ||
+            SceneManager.isNextScene(Scene_Battle);
+    }
+
+    function canSaveOnMap() {
+        const scene = SceneManager._scene;
+        return scene instanceof Scene_Map && scene.isActive() && !isBattleActive() &&
+            $gameSystem.isSaveEnabled() && canSaveMessageState();
+    }
+
+    function assertSaveName(name) {
+        if (/[.\s]$|[<>:"/\\|?*\x00-\x1f]/.test(name)
+            || /^(?:global|config|phileas_global|seenMsgCash)$/i.test(name)
+            || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+            || /^file(?:0|[1-9]\d*)$/i.test(name) && !name.startsWith("file")) {
+            throw new Error("Invalid or reserved save file name: " + name);
+        }
+    }
+
+    function rememberGlobalData() {
+        return globalThis.GlobalDataManager?.saveData();
+    }
 
 
 //-----------------------------------------------------------------------------
 // Managers
 
     DataManager.tryGetSavefileId = function(saveName) {
-        if (!saveName.startsWith("file")) {
-            return null;
-        }
-
-        const id = saveName.substring(4);
-
-        if (!isFinite(id)) {
-            return null;
-        }
-
-        return Number(id);
+        const match = /^file(0|[1-9]\d*)$/.exec(saveName);
+        const id = match ? Number(match[1]) : NaN;
+        return id < this.maxSavefiles() ? id : null;
     };
 
     DataManager.quickSave = function() {
-        const contents = this.makeSaveContents();
-        const saveName = $saveFileName;
-        StorageManager.saveObject(saveName, contents).then(() => {
-            const savefileId = DataManager.tryGetSavefileId(saveName);
+        if (!canSaveOnMap() || quickLoadInProgress || quickSaveInProgress) {
+            return quickSaveInProgress;
+        }
 
-            if (Number.isFinite(savefileId)) {
-                this._globalInfo[savefileId] = this.makeSavefileInfo();
+        quickSaveInProgress = (async () => {
+            assertSaveName($saveFileName);
+            const slot = this.tryGetSavefileId($saveFileName);
+            const system = $gameSystem;
+            const globals = globalThis.GlobalDataManager;
+            const files = globalThis.Phileas_FileManager;
+            const beforeSave = () => {
+                if (system !== $gameSystem || !canSaveOnMap()) {
+                    throw new Error("Quick save is unavailable in the current game state.");
+                }
+                system.onBeforeSave();
+            };
+
+            if (slot !== null) {
+                if (files?.queueSaveOperation && (!files.supportsSavePreparation || (globals && !globals.saveSlot))) {
+                    beforeSave();
+                    await this.saveGame(slot);
+                } else {
+                    await this.saveGame(slot, beforeSave);
+                }
+            } else {
+                const saved = await this.phileasQueueSaveOperation(async () => {
+                    beforeSave();
+                    if (globals?.saveSlot) {
+                        await globals.saveSlot($saveFileName);
+                    } else {
+                        const contents = this.makeSaveContents();
+                        const snapshot = globals ? JsonEx.makeDeepCopy(contents) : contents;
+                        if (globals) await rememberGlobalData();
+                        if (system !== $gameSystem) return false;
+                        await StorageManager.saveObject($saveFileName, snapshot);
+                    }
+                    return true;
+                });
+                if (!saved) return;
             }
-
-            this.saveGlobalInfo();
             SoundManager.playSave();
             return 0;
+        })().catch(error => {
+            console.error("Quick save failed:", error);
+            SoundManager.playBuzzer();
+        }).finally(() => {
+            quickSaveInProgress = null;
         });
+        return quickSaveInProgress;
     };
 
     DataManager.quickLoad = function() {
-        DataManager.executeQuickLoad()
-            .then(() => DataManager.onQuickLoadSuccess())
-            .catch(() => DataManager.onQuickLoadFailure());
+        if (!quickLoadInProgress) {
+            quickLoadInProgress = this.executeQuickLoad()
+                .then(result => result === false ? SoundManager.playBuzzer() : this.onQuickLoadSuccess())
+                .catch(error => this.onQuickLoadFailure(error))
+                .finally(() => { quickLoadInProgress = null; });
+        }
+        return quickLoadInProgress;
     };
 
-    DataManager.executeQuickLoad = function() {
-        const saveName = $saveFileName;
-        return StorageManager.loadObject(saveName).then(contents => {
-            this.createGameObjects();
-            this.extractSaveContents(contents);
-            this.correctDataErrors();
+    DataManager.executeQuickLoad = async function() {
+        const system = $gameSystem;
+        const canLoad = () => system === $gameSystem && !isBattleActive();
+        if (!canLoad()) return false;
+
+        assertSaveName($saveFileName);
+        if (quickSaveInProgress) await quickSaveInProgress;
+        return this.phileasQueueSaveOperation(async () => {
+            if (!canLoad()) return false;
+            const contents = await StorageManager.loadObject($saveFileName);
+            if (!canLoad()) return false;
+            if (SceneManager._scene instanceof Scene_Map || SceneManager._stack?.includes(Scene_Map)) {
+                await rememberGlobalData();
+            }
+            if (!canLoad()) return false;
+            this.phileasRestoreSaveContents(contents);
             return 0;
         });
     };
+
+    // Quick Save also works independently of Save Manager.
+    DataManager.phileasValidateSaveContents ??= function(contents) {
+        const types = {
+            system: Game_System, screen: Game_Screen, timer: Game_Timer, switches: Game_Switches,
+            variables: Game_Variables, selfSwitches: Game_SelfSwitches, actors: Game_Actors,
+            party: Game_Party, map: Game_Map, player: Game_Player
+        };
+        if (!Object.entries(types).every(([key, type]) => contents?.[key] instanceof type)) {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
+        }
+
+        const { actors, party, map, player, screen, switches, variables, selfSwitches } = contents;
+        if (!Array.isArray(actors._data) || !actors._data.every(actor => actor == null || actor instanceof Game_Actor) ||
+            !Array.isArray(party._actors) || !Array.isArray(map._events) ||
+            !map._events.every(event => event == null || event instanceof Game_Event) ||
+            !Array.isArray(map._commonEvents) || !Array.isArray(map._vehicles) ||
+            !(map._interpreter instanceof Game_Interpreter) ||
+            !(player._followers instanceof Game_Followers) || !Array.isArray(player._followers._data) ||
+            !Array.isArray(screen._pictures) || !Array.isArray(switches._data) || !Array.isArray(variables._data) ||
+            !selfSwitches._data || typeof selfSwitches._data !== "object") {
+            throw new Error("The file does not contain a complete RPG Maker MZ save.");
+        }
+
+        if (Array.isArray($dataMapInfos)) {
+            const currentMapId = map.mapId();
+            const transferMapId = player.isTransferring() ? player.newMapId() : null;
+            if ((currentMapId !== 0 || transferMapId === null) && !$dataMapInfos[currentMapId] ||
+                transferMapId !== null && !$dataMapInfos[transferMapId]) {
+                throw new Error("The save refers to a map that does not exist in this game.");
+            }
+        }
+    };
+
+    DataManager.phileasRestoreSaveContents ??= function(contents) {
+        this.phileasValidateSaveContents(contents);
+        const previous = this.makeSaveContents();
+        const temporaryObjects = [$gameTemp, $gameMessage, $gameTroop];
+        try {
+            this.createGameObjects();
+            this.extractSaveContents(contents);
+            this.correctDataErrors();
+        } catch (error) {
+            [$gameTemp, $gameMessage, $gameTroop] = temporaryObjects;
+            // Keep the live objects even if another plugin's extract hook throws.
+            ({
+                system: $gameSystem, screen: $gameScreen, timer: $gameTimer, switches: $gameSwitches,
+                variables: $gameVariables, selfSwitches: $gameSelfSwitches, actors: $gameActors,
+                party: $gameParty, map: $gameMap, player: $gamePlayer
+            } = previous);
+            try {
+                this.extractSaveContents(previous);
+            } catch (restoreError) {
+                console.error("Could not restore all plugin state after a failed load:", restoreError);
+            }
+            throw error;
+        }
+    };
+
+    if (!globalThis.Phileas_FileManager?.queueSaveOperation) {
+        DataManager.loadGame = function(savefileId) {
+            return this.phileasQueueSaveOperation(async () => {
+                const contents = await StorageManager.loadObject(this.makeSavename(savefileId));
+                this.phileasRestoreSaveContents(contents);
+                return 0;
+            });
+        };
+    }
 
     DataManager.onQuickLoadSuccess = function() {
         SoundManager.playLoad();
@@ -513,7 +759,8 @@
         $gameSystem.onAfterLoad();        
     };
 
-    DataManager.onQuickLoadFailure = function() {
+    DataManager.onQuickLoadFailure = function(error) {
+        console.warn("Quick load failed:", error);
         SoundManager.playBuzzer();
     };
 
@@ -570,7 +817,7 @@
         this._quickSaveButton.x = $quickSaveButton.x;
         this._quickSaveButton.y = $quickSaveButton.y;
         this._quickSaveButton.visible = false;
-        this._quickSaveButton.setClickHandler(DataManager.quickSave);
+        this._quickSaveButton.setClickHandler(() => DataManager.quickSave());
 
         this.addWindow(this._quickSaveButton);
     };
@@ -584,7 +831,7 @@
         this._quickLoadButton.x = $quickLoadButton.x;
         this._quickLoadButton.y = $quickLoadButton.y;
         this._quickLoadButton.visible = false;
-        this._quickLoadButton.setClickHandler(DataManager.quickLoad);
+        this._quickLoadButton.setClickHandler(() => DataManager.quickLoad());
 
         this.addWindow(this._quickLoadButton);
     };
@@ -598,7 +845,11 @@
         this._regularSaveButton.x = $regularSaveButton.x;
         this._regularSaveButton.y = $regularSaveButton.y;
         this._regularSaveButton.visible = false;
-        this._regularSaveButton.setClickHandler(() => SceneManager.push(Scene_Save));
+        this._regularSaveButton.setClickHandler(() => {
+            if (canSaveOnMap()) {
+                SceneManager.push(Scene_Save);
+            }
+        });
 
         this.addWindow(this._regularSaveButton);
     };
@@ -617,25 +868,15 @@
         this.addWindow(this._regularLoadButton);
     };
 
-    Scene_Map.prototype.updatePhileasQuickButtons = function() {
-        if (!this._menuButton) {
-            return;
-        }
+    Scene_Map.prototype.phileasQuickButtons = function() {
+        return [this._quickSaveButton, this._quickLoadButton, this._regularSaveButton, this._regularLoadButton];
+    };
 
-        if (this._quickSaveButton) {
-            this._quickSaveButton.visible = this._menuButton.visible;
-        }
-
-        if (this._quickLoadButton) {
-            this._quickLoadButton.visible = this._menuButton.visible;
-        }
-
-        if (this._regularSaveButton) {
-            this._regularSaveButton.visible = this._menuButton.visible;
-        }
-
-        if (this._regularLoadButton) {
-            this._regularLoadButton.visible = this._menuButton.visible;
+    Scene_Map.prototype.updatePhileasQuickButtons = function(show) {
+        const visible = show ?? (this._menuButton?.visible ??
+            (this.isActive() && !$gameMessage.isBusy() && !SceneManager.isSceneChanging()));
+        for (const button of this.phileasQuickButtons()) {
+            if (button) button.visible = visible;
         }
     };
 
@@ -646,6 +887,15 @@
     const SceneManager_onKeyDown = SceneManager.onKeyDown;
     SceneManager.onKeyDown = function(event) {
         SceneManager_onKeyDown.call(this, event);
+        if (event.repeat || event.keyCode === 0) {
+            return;
+        }
+
+        const scene = this._scene;
+        if (typeof Scene_PhileasInput !== "undefined" && scene instanceof Scene_PhileasInput) {
+            return;
+        }
+
         switch (event.keyCode) {
             case $hotkeys.quickSave:
                 DataManager.quickSave();
@@ -654,13 +904,13 @@
                 DataManager.quickLoad();
                 break;
             case $hotkeys.regularSave:
-                if (!(SceneManager._scene instanceof Scene_Save)) {
+                if (canSaveOnMap()) {
                     SceneManager.push(Scene_Save);
                 }
 
                 break;
             case $hotkeys.regularLoad:
-                if (!(SceneManager._scene instanceof Scene_Load)) {
+                if (scene instanceof Scene_Map && !this.isSceneChanging()) {
                     SceneManager.push(Scene_Load);
                 }
 
@@ -686,7 +936,13 @@
     const Scene_Map_hideMenuButton = Scene_Map.prototype.hideMenuButton;
     Scene_Map.prototype.hideMenuButton = function() {
         Scene_Map_hideMenuButton.call(this);
-        this.updatePhileasQuickButtons();
+        this.updatePhileasQuickButtons(false);
+    };
+
+    const Origin_isAnyButtonPressed = Scene_Map.prototype.isAnyButtonPressed;
+    Scene_Map.prototype.isAnyButtonPressed = function() {
+        return Origin_isAnyButtonPressed.call(this) ||
+            this.phileasQuickButtons().some(button => button?.visible && button.isPressed());
     };
 
     const Origin_Window_Message_isTriggered = Window_Message.prototype.isTriggered;

@@ -269,15 +269,18 @@ module CSCA
   @str1.gsub!(/\eG/i) { Vocab::currency_unit }
   width = [(@toast_bottom.text_size(@str1)).width + 12, width].max
   end
-  @toast_list[0].width = @toast_list[1].width = @toast_list[2].width = width
-  @toast_list[0].contents = @toast_list[1].contents = @toast_list[2].contents = Bitmap.new(@toast_list[0].contents_width, @toast_list[0].contents_height)
+  return width
   end
   
   def create_toast(params)
   $csca.toasts.delete(params)
-  count_width(params)
   for toast in @toast_list.each
   if toast.toast_gone
+  width = count_width(params)
+  if toast.width != width
+  toast.width = width
+  toast.create_contents
+  end
   toast.refresh(params)
   toast.show_count = CSCA::TOASTS::SHOW_COUNT
   break

@@ -24,10 +24,14 @@
 // 2025.June.16 Ver1.7.4 Fixed touch processing (again)
 // 2025.August.04 Ver1.8.0 Added input ID variable
 // 2025.August.10 Ver1.8.1 Added command for erasing all actions from all pictures
+// 2026.December.14 Ver1.8.2 Handle picture and global actions for a captured pointer press
+// 2026.December.14 Ver1.8.3 Ignore missing common events when processing picture actions
+// 2026.December.17 Ver1.8.4 Match the English minimum for exact variable values in the Russian editor
+// 2026.December.20 Ver1.8.5 Keep a click bound to the picture that received the press if its slot is reused
 
 /*:
  * @target MZ
- * @plugindesc v1.8.1 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.8.5 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -237,11 +241,13 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*~struct~SwitchDataStruct:
@@ -307,7 +313,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.8.1 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.8.5 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas, ZX_Lost_Soul
  *
  * @command assign
@@ -517,11 +523,13 @@
  * Telegram: olekolegovich
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 /*~struct~SwitchDataStruct:ru
@@ -578,9 +586,10 @@
  * @default 0
  * 
  * @param variableExactValue
- * @text Точное значение пременной
+ * @text Точное значение переменной
  * @type number
- * @desc Значение, которое будет присвоено в переменную при совершении действия, если "Дельта перменной" равна 0.
+ * @min -9999999
+ * @desc Значение, которое будет присвоено в переменную при совершении действия, если "Дельта переменной" равна 0.
  * @default 0
  */
 
@@ -772,7 +781,7 @@ const Phileas_PointerPictureTrigger = {};
                 pictureId);
         }
 
-        if (act.commonEventId != undefined) {
+        if (act.commonEventId > 0 && $dataCommonEvents[act.commonEventId]) {
             $gameTemp.reserveCommonEvent(act.commonEventId);
         }
 
@@ -781,36 +790,31 @@ const Phileas_PointerPictureTrigger = {};
         }
     }
 
-    function tryTrigger(pictureId, action) {
+    function tryTrigger(pictureId, action, runPicture = true, runGlobal = true) {
         if (!isPluginEnabled) {
             return;
         }
 
         const picture = $gameScreen.picture(pictureId);
 
-        if (picture != undefined && picture.phileasPictureTrigger != undefined) {
-            tryAct(picture.phileasPictureTrigger[action], pictureId);
+        if (runPicture) {
+            tryAct(picture?.phileasPictureTrigger?.[action], pictureId);
         }
 
-        tryAct(globalPhileasPictureTrigger[action], pictureId);
+        if (runGlobal) {
+            tryAct(globalPhileasPictureTrigger[action], pictureId);
+        }
     }
 
     function checkPixel(sprite) {
         const touchPos = new Point(TouchInput.x, TouchInput.y);
         const localPos = sprite.worldTransform.applyInverse(touchPos);
-        const bitmap = sprite._bitmap;
-
-        let x = localPos.x;
-        let y = localPos.y;
-
-        if (sprite._anchor.x == 0.5) {
-            x += sprite._frame.width / 2;
-            y += sprite._frame.height / 2;
-        }
-
-        const alpha = bitmap.getAlphaPixel(x, y);
-
-        return alpha !== 0;
+        const bitmap = sprite.bitmap;
+        if (!bitmap?.isReady()) return false;
+        const frame = sprite._frame;
+        const x = Math.floor(localPos.x + sprite.anchor.x * frame.width) + frame.x;
+        const y = Math.floor(localPos.y + sprite.anchor.y * frame.height) + frame.y;
+        return bitmap.getAlphaPixel(x, y) > 0;
     }
 
     function checkPixelByAct(isPixelOpaque, act) {
@@ -834,38 +838,38 @@ const Phileas_PointerPictureTrigger = {};
     // Modified code
 
     const Origin_onMouseEnter = Sprite_Picture.prototype.onMouseEnter;
-    Sprite_Picture.prototype.onMouseEnter = function() {
-        tryTrigger(this._pictureId, "Enter");
+    Sprite_Picture.prototype.onMouseEnter = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Enter", runPicture, runGlobal);
         Origin_onMouseEnter.call(this);
     };
 
     const Origin_onMouseExit = Sprite_Picture.prototype.onMouseExit;
-    Sprite_Picture.prototype.onMouseExit = function() {
-        tryTrigger(this._pictureId, "Exit");
+    Sprite_Picture.prototype.onMouseExit = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Exit", runPicture, runGlobal);
         Origin_onMouseExit.call(this);
     };
 
     const Origin_onPress = Sprite_Picture.prototype.onPress;
-    Sprite_Picture.prototype.onPress = function() {
-        tryTrigger(this._pictureId, "Press");
+    Sprite_Picture.prototype.onPress = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Press", runPicture, runGlobal);
         Origin_onPress.call(this);
     };
 
     const Origin_onClick = Sprite_Picture.prototype.onClick;
-    Sprite_Picture.prototype.onClick = function() {
-        tryTrigger(this._pictureId, "Click");
+    Sprite_Picture.prototype.onClick = function(runPicture, runGlobal) {
+        tryTrigger(this._pictureId, "Click", runPicture, runGlobal);
         Origin_onClick.call(this);
     };
 
     const Origin_processTouch = Sprite_Picture.prototype.processTouch;
     Sprite_Picture.prototype.processTouch = function() {
-        if (!isPluginEnabled) {
-            return;
+        const picture = this.picture();
+        if (this._phileasCapturedPress && this._phileasCapturedPress !== picture) {
+            this._pressed = false;
+            this._phileasCapturedPress = null;
         }
-
-        const picture = $gameScreen.picture(this._pictureId);
-
-        if (!picture) {
+        if (!isPluginEnabled || !picture) {
+            this._phileasCapturedPress = null;
             Origin_processTouch.call(this);
             return;
         }
@@ -888,6 +892,9 @@ const Phileas_PointerPictureTrigger = {};
         const anyClick = !!(clickAct || globalClickAct);
 
         if (!anyEnter && !anyExit && !anyPress && !anyClick) {
+            this._phileasCapturedPress = null;
+            delete this._prevEnterArea;
+            delete this._prevExitArea;
             Origin_processTouch.call(this);
             return;
         }
@@ -895,6 +902,7 @@ const Phileas_PointerPictureTrigger = {};
         if (!this.isClickEnabled()) {
             this._hovered = false;
             this._pressed = false;
+            this._phileasCapturedPress = null;
             delete this._prevEnterArea;
             delete this._prevExitArea;
             return;
@@ -902,65 +910,54 @@ const Phileas_PointerPictureTrigger = {};
 
         const isInside = this.isBeingTouched();
         const isPixelOpaque = isInside && checkPixel(this);
+        const isInArea = act => isInside && checkPixelByAct(isPixelOpaque, act);
         const isTriggered = TouchInput.isTriggered();
         const isReleased = TouchInput.isReleased();
-     
-        const nowOverEnter = !anyEnter
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, enterAct) || checkPixelByAct(isPixelOpaque, globalEnterAct));
-        const nowOverExitArea = !anyExit
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, exitAct) || checkPixelByAct(isPixelOpaque, globalExitAct));
 
-        if (this._prevEnterArea === undefined) {
-            this._prevEnterArea = nowOverEnter;
+        const enterAreas = [isInArea(enterAct), isInArea(globalEnterAct)];
+        const exitAreas = [isInArea(exitAct), isInArea(globalExitAct)];
+        if (this._prevEnterArea) {
+            const [enteredPicture, enteredGlobal] = enterAreas.map((inside, i) => inside && !this._prevEnterArea[i]);
+            if (enteredPicture || enteredGlobal) {
+                this.onMouseEnter(enteredPicture, enteredGlobal);
+            }
         }
-
-        if (!this._prevEnterArea && nowOverEnter) {
-            this._hovered = true;
-
-            if (anyEnter) {
-                this.onMouseEnter();
+        if (this._prevExitArea) {
+            const [exitedPicture, exitedGlobal] = exitAreas.map((inside, i) => !inside && this._prevExitArea[i]);
+            if (exitedPicture || exitedGlobal) {
+                this.onMouseExit(exitedPicture, exitedGlobal);
             }
         }
 
-        this._prevEnterArea = nowOverEnter;
+        this._prevEnterArea = enterAreas;
+        this._prevExitArea = exitAreas;
+        this._hovered = anyEnter ? enterAreas.some(Boolean) : isInside;
 
-        if (this._prevExitArea && !nowOverExitArea) {
-            this._hovered = false;
-
-            if (anyExit) {
-                this.onMouseExit();
+        const canPressPicture = isInArea(pressAct);
+        const canPressGlobal = isInArea(globalPressAct);
+        const canClickPicture = isInArea(clickAct);
+        const canClickGlobal = isInArea(globalClickAct);
+        if (isTriggered) {
+            this._pressed = canPressPicture || canPressGlobal || canClickPicture || canClickGlobal;
+            this._phileasCapturedPress = this._pressed ? picture : null;
+            this._phileasClickPicture = canClickPicture;
+            this._phileasClickGlobal = canClickGlobal;
+            if (canPressPicture || canPressGlobal) {
+                this.onPress(canPressPicture, canPressGlobal);
             }
         }
 
-        this._prevExitArea = nowOverExitArea;
-
-        const hitPressArea = !anyPress
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, pressAct) || checkPixelByAct(isPixelOpaque, globalPressAct));
-        const hitClickArea = !anyClick
-            ? isInside
-            : isInside && (checkPixelByAct(isPixelOpaque, clickAct) || checkPixelByAct(isPixelOpaque, globalClickAct));
-
-        if (isTriggered && (hitPressArea || hitClickArea)) {
-            this._pressed = true;
-
-            if (hitPressArea && anyPress) {
-                this.onPress();
+        if (isReleased && this._phileasCapturedPress === picture && this.picture() === picture) {
+            const clickPicture = this._phileasClickPicture && canClickPicture;
+            const clickGlobal = this._phileasClickGlobal && canClickGlobal;
+            if (clickPicture || clickGlobal) {
+                this.onClick(clickPicture, clickGlobal);
             }
         }
 
-        if (this._pressed && isReleased && hitClickArea) {
+        if (!isInside || !TouchInput.isPressed()) {
             this._pressed = false;
-
-            if (anyClick) {
-                this.onClick();
-            }
-        }
-
-        if (!TouchInput.isPressed()) {
-            this._pressed = false;
+            this._phileasCapturedPress = null;
         }
     };
 
@@ -970,7 +967,7 @@ const Phileas_PointerPictureTrigger = {};
         }
 
         return this._pictureContainer.children.some(sprite =>
-            sprite.isPressed()
+            sprite._phileasCapturedPress && sprite._phileasCapturedPress === sprite.picture()
         );
     };
 

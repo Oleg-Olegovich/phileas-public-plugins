@@ -5,10 +5,11 @@
 // 2023.August.11 Ver1.0.0 First Release
 // 2023.August.12 Ver1.1.0 Added save state parameter
 // 2023.August.13 Ver1.1.1 The inversion state is reset when a new game starts
+// 2026.December.13 Ver1.1.2 Invert the player direction without changing shared input
 
 /*:
  * @target MZ
- * @plugindesc v1.1.1 Inverts the player's movement control
+ * @plugindesc v1.1.2 Inverts the player's movement control
  * @author Phileas
  *
  * @param saveState
@@ -38,16 +39,18 @@
  * You can use it to enable and disable horizontal and vertical inversions.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.1 Инверсирует управление движением игрока
+ * @plugindesc v1.1.2 Инверсирует управление движением игрока
  * @author Phileas
  *
  * @param saveState
@@ -77,11 +80,13 @@
  * С помощью неё вы можете включить и выключить горизонтальную и вертикальную инверсии.
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -103,27 +108,16 @@
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
 
-    const Origin_move = Game_Player.prototype.moveByInput;
-    Game_Player.prototype.moveByInput = function() {
-        if (horizontalInversion) {
-            if (Input._dir4 == 4) {
-                Input._dir4 = 6;
-            }
-            else if (Input._dir4 == 6) {
-                Input._dir4 = 4;
-            }
+    const Origin_getInputDirection = Game_Player.prototype.getInputDirection;
+    Game_Player.prototype.getInputDirection = function() {
+        const direction = Origin_getInputDirection.call(this);
+        if (horizontalInversion && (direction === 4 || direction === 6)) {
+            return 10 - direction;
         }
-        
-        if (verticalInversion) {
-            if (Input._dir4 == 8) {
-                Input._dir4 = 2;
-            }
-            else if (Input._dir4 == 2) {
-                Input._dir4 = 8;
-            }
+        if (verticalInversion && (direction === 2 || direction === 8)) {
+            return 10 - direction;
         }
-
-        Origin_move.call(this);
+        return direction;
     };
     
     const Origin_makeSaveContents = DataManager.makeSaveContents;
@@ -140,10 +134,8 @@
     const Origin_extractSaveContents = DataManager.extractSaveContents;
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
-        if (saveState) {
-            horizontalInversion = contents.phileasHorizontalInversion || false;
-            verticalInversion = contents.phileasVerticalInversion || false;
-        }
+        horizontalInversion = saveState && (contents.phileasHorizontalInversion ?? false);
+        verticalInversion = saveState && (contents.phileasVerticalInversion ?? false);
     };
     
     const Origin_setupNewGame = DataManager.setupNewGame;

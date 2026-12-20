@@ -3,10 +3,12 @@
 //=============================================================================
 // [Update History]
 // 2025.November.08 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Correct branch mapping and keep choices across message pages
+// 2026.December.14 Ver1.0.2 Skip all choice branches when the entire list is hidden
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Advanced choices window management
+ * @plugindesc v1.0.2 Advanced choices window management
  * @author Phileas
  * 
  * @param combineChoices
@@ -50,7 +52,7 @@
  * 
  * @help
  * 
- * The plugin extends the control of the election window:
+ * The plugin extends the choice window:
  * 1) Combining consecutive selection windows into one.
  * 2) Hiding choices by condition.
  * 3) Disabling choices by condition.
@@ -60,7 +62,8 @@
  * 1) "Combine Choices"
  *    If there are several "Show Choices" commands
  *    in the event one after the other, their choices will be combined
- *    in one list, which will be reflected in one choices window.
+ *    in one list. The last command that allows cancellation determines
+ *    what happens when the player cancels.
  * 
  * Commands:
  * 1) "Hide Choice"
@@ -69,7 +72,7 @@
  *    Examples of conditions:
  *    "true" - the choice is always hidden
  *    "$gameSwitches.value(5) === false" - the switch with the index 5 is off
- *    "$gameVariables.value(3) > 5" the variable with index 3 is greater than 5
+ *    "$gameVariables.value(3) > 5" - variable 3 is greater than 5
  * 2) "Disable Choice"
  *    Disables the choice in the next choices window if
  *    the condition is met (similar to the previous command).
@@ -85,17 +88,18 @@
  * for example - Phileas_InputSubWindowsInMessage (displays choices inside the message window).
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in
- * non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Расширенное управление окном выборов
+ * @plugindesc v1.0.2 Расширенное управление окном выборов
  * @author Phileas
  * 
  * @param combineChoices
@@ -149,7 +153,8 @@
  * 1) "Объединять выборы"
  *    Если в событии несколько команд "Показать выбор"
  *    идут одна за другой, то их опции будут объединены
- *    в один список, который отразится в одной окне выбора.
+ *    в один список. Действие при отмене задаёт последняя команда,
+ *    в которой разрешена отмена.
  * 
  * Команды:
  * 1) "Скрыть опцию выбора"
@@ -176,12 +181,13 @@
  * например - Phileas_InputSubWindowsInMessage (отображает выборы внутри окна сообщения).
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин
- * в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -279,102 +285,126 @@
 
     const Origin_Game_Message_clear = Game_Message.prototype.clear;
     Game_Message.prototype.clear = function() {
+        const hasMorePages = this._nextTexts?.length > 0;
         Origin_Game_Message_clear.call(this);
-        this._hiddenChoices = [];
-        this._disabledChoices = [];
-    };
-
-    Game_Message.prototype.setChoices = function(choices, defaultType, cancelType) {
-        this._choiceDefaultType = defaultType;
-        this._choiceCancelType = cancelType;
-
-        let choicesArr = [];
-        for (let i = 0; i < choices.length; ++i) {
-            if (this.isChoiceHidden(i)) {
-                continue;
-            }
-
-            choicesArr.push({
-                id: i,
-                text: choices[i],
-                disabled: this.isChoiceDisabled(i)
-            });
+        if (hasMorePages) {
+            return;
         }
-
         this._hiddenChoices = [];
         this._disabledChoices = [];
-        this._choices = [];
         this._choicesMap = [];
-        for (let i = 0; i < choicesArr.length; ++i) {
-            this._choices.push(choicesArr[i].text);
-            this._disabledChoices[i] = choicesArr[i].disabled;
-            this._choicesMap[i] = choicesArr[i].id;
-        }
     };
 
-    Game_Message.prototype.onChoice = function(n) {
-        if (this._choiceCallback) {
-            n = this._choicesMap[n];
-            this._choiceCallback(n);
-            this._choiceCallback = null;
-            this._choicesMap = [];
+    const Origin_Game_Message_setChoices = Game_Message.prototype.setChoices;
+    Game_Message.prototype.setChoices = function(choices, defaultType, cancelType) {
+        const visibleChoices = [];
+        const disabledChoices = [];
+        const choicesMap = [];
+        for (let i = 0; i < choices.length; ++i) {
+            if (!this.isChoiceHidden(i)) {
+                visibleChoices.push(choices[i]);
+                disabledChoices.push(this.isChoiceDisabled(i));
+                choicesMap.push(i);
+            }
         }
+
+        this._hiddenChoices = [];
+        this._disabledChoices = disabledChoices;
+        this._choicesMap = choicesMap;
+        const visibleDefault = defaultType >= 0 ? choicesMap.indexOf(defaultType) : defaultType;
+        let visibleCancel = cancelType >= 0 ? choicesMap.indexOf(cancelType) : cancelType;
+        if (disabledChoices[visibleCancel]) {
+            visibleCancel = -1;
+        }
+        Origin_Game_Message_setChoices.call(this, visibleChoices, visibleDefault, visibleCancel);
+    };
+
+    const Origin_Game_Message_onChoice = Game_Message.prototype.onChoice;
+    Game_Message.prototype.onChoice = function(n) {
+        const originalIndex = n >= 0 ? (this._choicesMap?.[n] ?? n) : n;
+        Origin_Game_Message_onChoice.call(this, originalIndex);
+        this._choicesMap = [];
     };
 
     const Origin_Game_Interpreter_setupChoices = Game_Interpreter.prototype.setupChoices;
     Game_Interpreter.prototype.setupChoices = function(params) {
-        if (!$combineChoices) {
-            Origin_Game_Interpreter_setupChoices.call(this, params);
-            return;
+        if ($combineChoices && this._list?.[this._index]?.code === 102) {
+            params = combineChoices.call(this, params);
         }
+        Origin_Game_Interpreter_setupChoices.call(this, params);
+        if (!$gameMessage.isChoice()) {
+            // An index past the list skips every branch, including When Cancel.
+            this._branch[this._indent] = params[0].length;
+        }
+    };
 
-        this._list = JSON.parse(JSON.stringify(this._list));
-        let choicesLength = 0;
-        const firstCommand = this._list[this._index];    
-
-        for (let i = this._index + 1; i < this._list.length; ++i) {
+    function combineChoices(params) {
+        const starts = [this._index];
+        let end = this._index;
+        for (let i = this._index + 1; i < this._list.length; i++) {
             const command = this._list[i];
-            const nextCommand = this._list[i + 1];
-
-            if (command.indent !== this._indent) {
-                continue;
+            if (command.indent === this._indent && command.code === 404) {
+                end = i;
+                const next = this._list[i + 1];
+                if (next?.code !== 102 || next.indent !== this._indent) {
+                    break;
+                }
+                starts.push(++i);
             }
-
-            if (command.code === 404 && (!nextCommand || nextCommand.code !== 102)) {
-                break;
-            }
-
-            if (command.code === 402) {          
-                command.parameters[0] = choicesLength;
-                ++choicesLength;
-            }
-            
-            if (command.code !== 102) {
-                continue;
-            }
-
-            const cancelType = command.parameters[1];
-            if (cancelType > -1) {
-                firstCommand.parameters[1] = cancelType + choicesLength;
-            } else if (cancelType === -2) {
-                firstCommand.parameters[1] = cancelType;            
-            }
-  
-            const defaultChoice = command.parameters[2];
-            if (defaultChoice > -1) {
-                firstCommand.parameters[2] = defaultChoice + choicesLength;
-            }
-
-            const choices = command.parameters[0];                    
-            for (let j = 0; j < choices.length; ++j) {
-                firstCommand.parameters[0].push(choices[j]);
-            }    
-
-            this._list.splice(i - 1, 2);
-            i -= 2;
+        }
+        if (starts.length === 1 || end < starts.at(-1)) {
+            return params;
         }
 
-        Origin_Game_Interpreter_setupChoices.call(this, firstCommand.parameters);
+        // Keep command offsets and event-list metadata used by other plugins.
+        const list = Object.assign(this._list.slice(), this._list);
+        const merged = [[], params[1], params[2], params[3], params[4]];
+        const cancels = [];
+        let activeCancel = -1;
+        for (const [block, start] of starts.entries()) {
+            const stop = starts[block + 1] ?? end + 1;
+            const offset = merged[0].length;
+            const [choices, cancel, defaultChoice] = list[start].parameters;
+            merged[0].push(...choices);
+            if (cancel >= 0 || cancel === -2) {
+                merged[1] = cancel === -2 ? cancel : offset + cancel;
+                activeCancel = cancel === -2 ? block : -1;
+            }
+            if (defaultChoice >= 0) {
+                merged[2] = offset + defaultChoice;
+            }
+            if (block > 0) {
+                list[start - 1] = { ...list[start - 1], code: 0 };
+                list[start] = { ...list[start], code: 0 };
+            }
+            for (let i = start + 1; i < stop; i++) {
+                const command = list[i];
+                if (command.indent !== this._indent) continue;
+                if (command.code === 402) {
+                    const [choice, ...rest] = command.parameters;
+                    list[i] = { ...command, parameters: [offset + choice, ...rest] };
+                } else if (command.code === 403) {
+                    cancels.push({ index: i, block });
+                }
+            }
+        }
+        for (const { index, block } of cancels) {
+            if (block !== activeCancel) {
+                list[index] = { ...list[index], phileasIgnoreCancel: true };
+            }
+        }
+        list[this._index] = { ...list[this._index], parameters: merged };
+        this._list = list;
+        return merged;
+    }
+
+    const Origin_Game_Interpreter_command403 = Game_Interpreter.prototype.command403;
+    Game_Interpreter.prototype.command403 = function(params) {
+        if (this.currentCommand().phileasIgnoreCancel) {
+            this.skipBranch();
+            return true;
+        }
+        return Origin_Game_Interpreter_command403.call(this, params);
     };
 
 })();

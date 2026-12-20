@@ -8,10 +8,14 @@
 // 2024.January.28 Ver1.2.0 Added commands for runtime customization
 // 2024.February.25 Ver1.2.1 Updating the message window after the plugin command
 // 2025.February.10 Ver1.3.0 Added dimmer window settings
+// 2026.December.14 Ver1.3.1 Allow negative horizontal offsets and use a separate default value
+// 2026.December.14 Ver1.3.2 Preserve legacy offsets and active dialogue, and store window settings per save
+// 2026.December.17 Ver1.3.3 Apply pending message window sizes before wrapping and correct the English color struct annotation
+// 2026.December.20 Ver1.3.4 Keep embedded choices aligned in either plugin order and document both dimmer color commands
 
 /*:
  * @target MZ
- * @plugindesc v1.3.0 Customization of the size and position of message and choice lists windows
+ * @plugindesc v1.3.4 Customization of the size and position of message and choice lists windows
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -65,11 +69,20 @@
  * @text Horizontal offset
  * @type number
  * @min -1001
+ * @default -1001
+ * @desc With Exact horizontal offset disabled, values below 1 use the plugin default.
+ *
+ * @arg exactHorizontalOffset
+ * @text Exact horizontal offset
+ * @type boolean
+ * @default false
+ * @desc Allows zero and negative offsets. Use -1001 for the plugin default.
  *
  * @arg y
  * @text The Y coordinate
  * @type number
  * @min -1
+ * @default -1
  * @desc Input a value less than 0 to keep the default value.
  *
  *
@@ -127,13 +140,17 @@
  * or greater than the default value, then the default value is set.
  * 
  * [Plugin commands]
- * The plugin provides 4 commands:
+ * The plugin provides 6 commands:
  * 0) Change the message window - sets the width, height, horizontal 
  *     offset, and Y for subsequent message windows. 
  *     If Y is set, the position setting in the editor is ignored.
+ *     Enable Exact horizontal offset to apply zero or a negative value.
+ *     Settings changed by commands are stored in each save.
  * 1) Default message window - sets all settings to default values (from plugin parameters).
  * 2) Change the choice list - changes the position of all subsequent choice list windows.
  * 3) Default choice list - sets all settings to default values.
+ * 4) Set dimmer window colors - sets both colors of the dimmed background.
+ * 5) Default dimmer window colors - restores the default dimmed background colors.
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
@@ -144,15 +161,18 @@
  * Telegram: olekolegovich
  * 
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.3.0 Кастомизация размера и положения окон сообщений и списков выбора
+ * @plugindesc v1.3.4 Кастомизация размера и положения окон сообщений и списков выбора
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -168,6 +188,7 @@
  * @param messageWindowHorizontalOffset
  * @text Горизонтальное смещение окна сообщения по умолчанию
  * @type number
+ * @min -1001
  * @default 0
  *
  * @param dimColors
@@ -204,7 +225,15 @@
  * @arg horizontalOffset
  * @text Горизонтальное смещение
  * @type number
- * @desc Введите значение меньше 1, чтобы сохранить значение по умолчанию.
+ * @min -1001
+ * @default -1001
+ * @desc Если точное смещение выключено, значения меньше 1 берутся из параметров плагина.
+ *
+ * @arg exactHorizontalOffset
+ * @text Точное горизонтальное смещение
+ * @type boolean
+ * @default false
+ * @desc Разрешает нулевое и отрицательное смещение. Введите -1001 для настройки по умолчанию.
  *
  * @arg y
  * @text Координата Y
@@ -233,6 +262,7 @@
  * @text Координата Y
  * @type number
  * @min -1
+ * @default -1
  * @desc Введите значение меньше 0, чтобы сохранить значение по умолчанию.
  *
  *
@@ -267,13 +297,17 @@
  * или больше значения по умолчанию, то устанавливается значение по умолчанию.
  * 
  * [Команды плагина]
- * Плагин предоставляет 4 команды:
+ * Плагин предоставляет 6 команд:
  * 0) Изменить окно сообщения - устанавливает ширину, высоту, горизонтальное
  * смещение и Y для последующих окон сообщений.
  * Если задано значение Y, настройка положения в редакторе игнорируется.
+ * Включите точное смещение, чтобы применить нулевое или отрицательное значение.
+ * Настройки, изменённые командами, хранятся в каждом сохранении.
  * 1) Окно сообщения по умолчанию - устанавливает все настройки на значения по умолчанию (из параметров плагина).
  * 2) Изменить список выбора - изменяет положение всех последующих окон списка выбора.
  * 3) Список выбора по умолчанию - устанавливает все настройки на значения по умолчанию.
+ * 4) Изменить цвета затемнённого фона - задаёт оба цвета затемнённого фона.
+ * 5) Цвета затемнённого фона по умолчанию - восстанавливает стандартные цвета фона.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
  * Boosty: https://boosty.to/phileas
@@ -284,13 +318,16 @@
  * Telegram: olekolegovich
  * 
  * [Лицензия]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
-/*~struct~ColorStruct
+/*~struct~ColorStruct:
  * @param red
  * @text Red
  * @type number
@@ -343,14 +380,17 @@
     var messageWindowWidth = Number(parameters["messageWindowWidth"] || 0);
     var messageWindowHeight = Number(parameters["messageWindowHeight"] || 0);
     var messageWindowHorizontalOffset = Number(parameters["messageWindowHorizontalOffset"] || 0);
-    var nextMessageWindowWidth = -1;
-    var nextMessageWindowHeight = -1;
-    var nextMessageWindowHorizontalOffset = -1;
-    var nextMessageWindowY = -1;
-    var nextChoiceListX = -1;
-    var nextChoiceListY = -1;
-    var dimColor1 = setDimColor(parameters["dimColor1"]);
-    var dimColor2 = setDimColor(parameters["dimColor2"]);
+    const defaultHorizontalOffset = -1001;
+    const messageDefaults = { width: -1, height: -1, horizontalOffset: defaultHorizontalOffset, y: -1 };
+    const choiceDefaults = { choiceX: -1, choiceY: -1 };
+    const windowDefaults = {
+        ...messageDefaults,
+        ...choiceDefaults,
+        dimColor1: setDimColor(parameters["dimColor1"]),
+        dimColor2: setDimColor(parameters["dimColor2"])
+    };
+    let settings = { ...windowDefaults };
+    const pendingResize = new WeakSet();
 
 //-----------------------------------------------------------------------------
 // MODIFIED CODE
@@ -362,52 +402,52 @@
     PluginManager.registerCommand("Phileas_MessageWindowRectSettings", "setDimColors", setDimColors);
     PluginManager.registerCommand("Phileas_MessageWindowRectSettings", "defaultDimColors", defaultDimColors);
     
-    function updateScenesStack() {
-        for (let i = 0; i < SceneManager._stack.length; ++i) {
-            const sm = SceneManager._stack[i];
-            if (sm instanceof Scene_Message) {
-                sm._windowLayer.removeChild(sm._messageWindow);
-                sm.createMessageWindow();
-                sm.associateWindows();
-            }
-        }
+    function resizeMessageWindow(window, rect) {
+        const changedSize = window.width !== rect.width || window.height !== rect.height;
+        window.move(rect.x, window.y, rect.width, rect.height);
+        if (changedSize) window.createContents();
     }
     
     function updateSceneMessage() {
-        const sm = SceneManager._scene;
-        if (sm instanceof Scene_Message) {
-            sm._windowLayer.removeChild(sm._messageWindow);
-            sm.createMessageWindow();
-            sm.associateWindows();
+        const scene = SceneManager._scene;
+        if (scene instanceof Scene_Message && scene._messageWindow) {
+            if ($gameMessage.isBusy()) {
+                pendingResize.add(scene._messageWindow);
+            } else {
+                pendingResize.delete(scene._messageWindow);
+                resizeMessageWindow(scene._messageWindow, scene.messageWindowRect());
+            }
         }
+    }
+
+    function readCoordinate(value, fallback = -1) {
+        const number = Number(value ?? fallback);
+        return Number.isFinite(number) ? number : fallback;
     }
     
     function setNextMessageWindowSettings(params) {
-        nextMessageWindowWidth = Number(params["width"]);
-        nextMessageWindowHeight = Number(params["height"]);
-        nextMessageWindowHorizontalOffset = Number(params["horizontalOffset"]);
-        nextMessageWindowY = Number(params["y"]);
+        settings.width = readCoordinate(params.width);
+        settings.height = readCoordinate(params.height);
+        const rawOffset = params.horizontalOffset;
+        const offset = rawOffset === "" ? defaultHorizontalOffset : readCoordinate(rawOffset, defaultHorizontalOffset);
+        const exactOffset = params.exactHorizontalOffset === "true" || params.exactHorizontalOffset === true;
+        settings.horizontalOffset = exactOffset || offset >= 1 ? offset : defaultHorizontalOffset;
+        settings.y = readCoordinate(params.y);
         updateSceneMessage();
-        updateScenesStack();
     }
     
-    function setDefaultMessageWindowSettings(params) {
-        nextMessageWindowWidth = -1;
-        nextMessageWindowHeight = -1;
-        nextMessageWindowHorizontalOffset = -1;
-        nextMessageWindowY = -1;
+    function setDefaultMessageWindowSettings() {
+        Object.assign(settings, messageDefaults);
         updateSceneMessage();
-        updateScenesStack();
     }
     
     function setNextChoceListPosition(params) {
-        nextChoiceListX = Number(params["X"]);
-        nextChoiceListY = Number(params["Y"]);
+        settings.choiceX = readCoordinate(params.X);
+        settings.choiceY = readCoordinate(params.Y);
     }
     
     function setDefaultChoiceListWindowSettings() {
-        nextChoiceListX = -1;
-        nextChoiceListY = -1;
+        Object.assign(settings, choiceDefaults);
     }
 
     function calculateSize(defaultValue, plaginValue, commandValue) {
@@ -433,33 +473,71 @@
     }
 
     function setDimColors(params) {
-        dimColor1 = setDimColor(params["dimColor1"]);
-        dimColor2 = setDimColor(params["dimColor2"]);
+        settings.dimColor1 = setDimColor(params.dimColor1);
+        settings.dimColor2 = setDimColor(params.dimColor2);
     }
 
     function defaultDimColors() {
-        dimColor1 = "";
-        dimColor2 = "";
+        settings.dimColor1 = "";
+        settings.dimColor2 = "";
     }
 
     const Origin_messageWindowRect = Scene_Message.prototype.messageWindowRect;
     Scene_Message.prototype.messageWindowRect = function() {
         var rect = Origin_messageWindowRect.call(this);
-        rect.width = calculateSize(rect.width, messageWindowWidth, nextMessageWindowWidth);
-        rect.height = calculateSize(rect.height, messageWindowHeight, nextMessageWindowHeight);
+        rect.width = calculateSize(rect.width, messageWindowWidth, settings.width);
+        rect.height = calculateSize(rect.height, messageWindowHeight, settings.height);
         rect.x = (Graphics.boxWidth - rect.width) / 2;
-        rect.x += nextMessageWindowHorizontalOffset < 1 
-            ? messageWindowHorizontalOffset 
-            : nextMessageWindowHorizontalOffset;
+        rect.x += settings.horizontalOffset > defaultHorizontalOffset
+            ? settings.horizontalOffset
+            : messageWindowHorizontalOffset;
         return rect;
+    };
+
+    Window_Message.prototype.phileasApplyPendingMessageResize = function() {
+        const scene = SceneManager._scene;
+        if (scene?._messageWindow === this && pendingResize.delete(this)) {
+            resizeMessageWindow(this, scene.messageWindowRect());
+        }
+    };
+
+    const Origin_terminateMessage = Window_Message.prototype.terminateMessage;
+    Window_Message.prototype.terminateMessage = function() {
+        Origin_terminateMessage.call(this);
+        if (!$gameMessage.isBusy()) this.phileasApplyPendingMessageResize();
+    };
+
+    const Origin_startMessage = Window_Message.prototype.startMessage;
+    Window_Message.prototype.startMessage = function() {
+        this.phileasApplyPendingMessageResize();
+        Origin_startMessage.call(this);
+    };
+
+    const Origin_setupNewGame = DataManager.setupNewGame;
+    DataManager.setupNewGame = function() {
+        settings = { ...windowDefaults };
+        Origin_setupNewGame.call(this);
+    };
+
+    const Origin_makeSaveContents = DataManager.makeSaveContents;
+    DataManager.makeSaveContents = function() {
+        const contents = Origin_makeSaveContents.call(this);
+        contents.phileasMessageWindowSettings = { ...settings };
+        return contents;
+    };
+
+    const Origin_extractSaveContents = DataManager.extractSaveContents;
+    DataManager.extractSaveContents = function(contents) {
+        Origin_extractSaveContents.call(this, contents);
+        settings = { ...windowDefaults, ...contents.phileasMessageWindowSettings };
     };
     
     const Origin_messageUpdatePlacement = Window_Message.prototype.updatePlacement;
     Window_Message.prototype.updatePlacement = function() {
         Origin_messageUpdatePlacement.call(this);
         
-        if (nextMessageWindowY > -1) {
-            this.y = nextMessageWindowY;
+        if (settings.y > -1) {
+            this.y = settings.y;
             
             const goldWindow = this._goldWindow;
             if (goldWindow) {
@@ -470,6 +548,7 @@
 
     const Origin_Window_Base_messageUpdatePlacement = Window_Base.prototype.refreshDimmerBitmap;
     Window_Message.prototype.refreshDimmerBitmap = function() {
+        const { dimColor1, dimColor2 } = settings;
         if (dimColor1 == "" && dimColor2 == "") {
             Origin_Window_Base_messageUpdatePlacement.call(this);
             return;
@@ -497,27 +576,32 @@
     const Origin_updatePlacement = Window_ChoiceList.prototype.updatePlacement;
     Window_ChoiceList.prototype.updatePlacement = function() {
         Origin_updatePlacement.call(this);
-        
-        if (nextChoiceListX > -1) {
-            this.x = nextChoiceListX;
-        }
-        else {
+
+        const message = this._messageWindow;
+        const embedded = this.phileasIsInnerMessage?.();
+        // Embedded windows are children of the scene. The command uses window-layer coordinates.
+        const layer = message.parent;
+        const movedToScene = embedded && layer && this.parent === layer.parent;
+        if (settings.choiceX > -1) {
+            this.x = settings.choiceX + (movedToScene ? layer.x : 0);
+        } else if (!embedded) {
             const positionType = $gameMessage.choicePositionType();
             if (positionType === 1) {
                 this.x = (Graphics.boxWidth - this.windowWidth()) / 2;
             } else if (positionType === 2) {
-                this.x =  this._messageWindow.x + this._messageWindow.width - this.windowWidth();
+                this.x = message.x + message.width - this.windowWidth();
             } else {
-                this.x =  this._messageWindow.x;
+                this.x = message.x;
             }
         }
-        
-        if (nextChoiceListY > -1) {
-            this.y = nextChoiceListY;
+
+        if (settings.choiceY > -1) {
+            this.y = settings.choiceY + (movedToScene ? layer.y : 0);
         }
     };
 
     Window_ChoiceList.prototype.refreshDimmerBitmap = function() {
+        const { dimColor1, dimColor2 } = settings;
         if (dimColor1 == "" && dimColor2 == "") {
             Origin_Window_Base_messageUpdatePlacement.call(this);
             return;
@@ -543,6 +627,7 @@
     };
 
     Window_NameBox.prototype.refreshDimmerBitmap = function() {
+        const { dimColor1, dimColor2 } = settings;
         if (dimColor1 == "" && dimColor2 == "") {
             Origin_Window_Base_messageUpdatePlacement.call(this);
             return;

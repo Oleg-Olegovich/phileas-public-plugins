@@ -3,10 +3,11 @@
 //=============================================================================
 // [Update History]
 // 2024.April.21 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Handle empty font settings and supply defaults for font entries
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Assigns custom fonts to custom font families
+ * @plugindesc v1.0.1 Assigns custom fonts to custom font families
  * @author Phileas
  *
  * @param fonts
@@ -22,26 +23,28 @@
  * After that, use "BookFont" in the settings of the desired plugin.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*~struct~FontStruct:
  * @param Filename
  * @text Filename
- * @dyfault mplus-2p-bold-sub.woff
+ * @default mplus-2p-bold-sub.woff
  *
  * @param Family
  * @text Family
- * @dyfault MyFont
+ * @default MyFont
  */
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Назначает кастомные шрифты кастомным семействам шрифтов
+ * @plugindesc v1.0.1 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *
  * @param fonts
@@ -57,30 +60,32 @@
  * После этого используйте "BookFont" в настройках нужного плагина.
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
  
 /*~struct~FontStruct:ru
  * @param Filename
  * @text Файл
- * @dyfault mplus-2p-bold-sub.woff
+ * @default mplus-2p-bold-sub.woff
  *
  * @param Family
  * @text Семейство
- * @dyfault MyFont
+ * @default MyFont
  */
 
 (function() {
     var parameters = PluginManager.parameters("Phileas_CustomFonts");
-    var fonts = JSON.parse(parameters["fonts"]);
+    var fonts = JSON.parse(parameters["fonts"] || "[]");
     for (let i = 0; i < fonts.length; ++i) {
         fonts[i] = JSON.parse(fonts[i]);
-        fonts[i].Filename = fonts[i].Filename.trim();
-        fonts[i].Family = fonts[i].Family.trim();
-        FontManager.load(fonts[i].Family, fonts[i].Filename);
+        const filename = fonts[i].Filename?.trim();
+        const family = fonts[i].Family?.trim();
+        if (filename && family) FontManager.load(family, filename);
     }
 }());

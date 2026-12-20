@@ -3,15 +3,19 @@
 //=============================================================================
 // [Update History]
 // 2024.April.21 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Declare RPG Maker MV as the target engine
+// 2026.December.14 Ver1.0.2 Handle empty font settings and restore defaults for font entries
+// 2026.December.14 Ver1.0.3 Clarify MIT distribution terms and make the credits request optional
 
 /*:
- * @target MZ
- * @plugindesc v1.0.0 Assigns custom fonts to custom font families
+ * @target MV
+ * @plugindesc v1.0.3 Assigns custom fonts to custom font families
  * @author Phileas
  *
  * @param fonts
  * @text Fonts
  * @type struct<FontStruct>[]
+ * @default []
  * 
  * @help
  * The feature is useful if you use plugins that work with fonts. For example, a library plugin or a questlog.
@@ -22,31 +26,34 @@
  * After that, use "BookFont" in the settings of the desired plugin.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*~struct~FontStruct:
  * @param Filename
  * @text Filename
- * @dyfault mplus-2p-bold-sub.ttf
+ * @default mplus-2p-bold-sub.ttf
  *
  * @param Family
  * @text Family
- * @dyfault MyFont
+ * @default MyFont
  */
 
 /*:ru
- * @target MZ
- * @plugindesc v1.0.0 Назначает кастомные шрифты кастомным семействам шрифтов
+ * @target MV
+ * @plugindesc v1.0.3 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *
  * @param fonts
  * @text Шрифты
  * @type struct<FontStruct>[]
+ * @default []
  * 
  * @help
  * Функция полезна, если вы используете плагины, которые работают со шрифтами. Например, плагин библиотеки или квестлога.
@@ -57,27 +64,30 @@
  * После этого используйте "BookFont" в настройках нужного плагина.
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
  
 /*~struct~FontStruct:ru
  * @param Filename
  * @text Файл
- * @dyfault mplus-2p-bold-sub.ttf
+ * @default mplus-2p-bold-sub.ttf
  *
  * @param Family
  * @text Семейство
- * @dyfault MyFont
+ * @default MyFont
  */
 
 (function() {
 
     function loadFont(name, url) {
-        var newFont = new FontFace(name, `url(fonts/${url})`);
+        var fontUrl = url.split("/").map(encodeURIComponent).join("/");
+        var newFont = new FontFace(name, `url("fonts/${fontUrl}")`);
         newFont.load().then(function(loadedFace) {
             document.fonts.add(loadedFace);
         }).catch(function(error) {
@@ -86,11 +96,11 @@
     }
 
     var parameters = PluginManager.parameters("Phileas_CustomFonts_MV");
-    var fonts = JSON.parse(parameters["fonts"]);
+    var fonts = JSON.parse(parameters["fonts"] || "[]");
     for (let i = 0; i < fonts.length; ++i) {
-        fonts[i] = JSON.parse(fonts[i]);
-        fonts[i].Filename = fonts[i].Filename.trim();
-        fonts[i].Family = fonts[i].Family.trim();
-        loadFont(fonts[i].Family, fonts[i].Filename);
+        const font = JSON.parse(fonts[i]);
+        const filename = (font.Filename || "").trim();
+        const family = (font.Family || "").trim();
+        if (filename && family) loadFont(family, filename);
     }
 }());

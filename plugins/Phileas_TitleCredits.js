@@ -3,10 +3,12 @@
 //=============================================================================
 // [Update History]
 // 2025.Sep.06 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Correct the scroll range and redraw visible credits
+// 2026.December.17 Ver1.0.2 Use the measured line heights for credits with font-size escape codes
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Adds a "Credits" command to the title screen
+ * @plugindesc v1.0.2 Adds a "Credits" command to the title screen
  * @author Phileas
  *
  * @param credits
@@ -70,16 +72,18 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Добавляет на титульный экран кнопку "Благодарности"
+ * @plugindesc v1.0.2 Добавляет на титульный экран кнопку "Благодарности"
  * @author Phileas
  *
  * @param credits
@@ -146,12 +150,13 @@
  * 
  *-----------------------------------------------------------------------------
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих
- * и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 "use strict";
@@ -197,24 +202,57 @@
     Window_PhileasCredits.prototype.constructor = Window_PhileasCredits;
 
     Window_PhileasCredits.prototype.initialize = function(rect) {
-        Window_Scrollable.prototype.initialize.call(this, rect);
         this._lines = $creditsText.split("\n");
         this._lineHeight = this.lineHeight();
-        this.drawText();
+        Window_Scrollable.prototype.initialize.call(this, rect);
+        const padding = this.itemPadding();
+        let bottom = padding;
+        this._rows = this._lines.map(text => {
+            const y = bottom;
+            bottom += Math.max(this._lineHeight, this.textSizeEx(text).height);
+            return { text, y, bottom };
+        });
+        this._textHeight = bottom + padding;
+        this.paint();
         this.activate();
     };
 
-    Window_PhileasCredits.prototype.scrollHeight = function() {
-        return this._lines.length * this._lineHeight + this.itemPadding() * 2;
+    Window_PhileasCredits.prototype.overallHeight = function() {
+        return this._textHeight ?? 0;
     };
 
-    Window_PhileasCredits.prototype.drawText = function() {
+    Window_PhileasCredits.prototype.scrollBlockHeight = function() {
+        return this._lineHeight;
+    };
+
+    Window_PhileasCredits.prototype.update = function() {
+        Window_Scrollable.prototype.update.call(this);
+        if (!this.active) return;
+
+        if (Input.isRepeated("down")) {
+            this.smoothScrollBy(0, this._lineHeight);
+        } else if (Input.isRepeated("up")) {
+            this.smoothScrollBy(0, -this._lineHeight);
+        } else if (Input.isRepeated("pagedown")) {
+            this.smoothScrollBy(0, this.innerHeight);
+        } else if (Input.isRepeated("pageup")) {
+            this.smoothScrollBy(0, -this.innerHeight);
+        }
+    };
+
+    Window_PhileasCredits.prototype.contentsHeight = function() {
+        return Window_Scrollable.prototype.contentsHeight.call(this) + this._lineHeight;
+    };
+
+    Window_PhileasCredits.prototype.paint = function() {
+        this.contents.clear();
         const padX = this.itemPadding();
-        const padY = this.itemPadding();
-        let y = padY;
-        for (let i = 0; i < this._lines.length; ++i) {
-            this.drawTextEx(this._lines[i], padX, y, this.innerWidth - padX * 2);
-            y += this._lineHeight;
+        const baseY = this.scrollBaseY();
+        for (const row of this._rows) {
+            if (row.bottom <= baseY) continue;
+            const y = row.y - baseY;
+            if (y >= this.contents.height) break;
+            this.drawTextEx(row.text, padX, y, this.innerWidth - padX * 2);
         }
     };
 

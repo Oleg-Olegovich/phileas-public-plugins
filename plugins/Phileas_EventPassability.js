@@ -3,10 +3,13 @@
 //=============================================================================
 // [Update History]
 // 2023.Semptemver.22 Ver1.0.0 First Release
+// 2026.December.14 Ver1.0.1 Remove the unrelated event-label reset
+// 2026.December.14 Ver1.0.2 Preserve event-to-event collisions at all priorities in Default mode
+// 2026.December.17 Ver1.0.3 Allow Action Button events to start when the player can pass through them
 
 /*:
  * @target MZ
- * @plugindesc v1.0.0 Advanced event passability settings
+ * @plugindesc v1.0.3 Advanced event passability settings
  * @author Phileas
  * 
  * @command setEventPassabilityLocal
@@ -78,16 +81,18 @@
  * <Passability:player-and-events> - The event will pass through the player and other events.
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.0 Расширенная настройка проходимости событий
+ * @plugindesc v1.0.3 Расширенная настройка проходимости событий
  * @author Phileas
  *
  * @command setEventPassabilityLocal
@@ -159,11 +164,13 @@
  * <Passability:player-and-events> - событие будет проходить сквозь игрока и другие события.
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -269,7 +276,6 @@
 
         //let events = $gameMap.events();
         let events = SceneManager._scene._spriteset._characterSprites;
-        SceneManager._scene.phileasLabelWindows = {};
 
         for (var i = 0; i < events.length; ++i) {
             if (events[i]._character instanceof Game_Player) {
@@ -355,14 +361,15 @@
 
         var events = $gameMap.eventsXyNt(x, y);
         return events.some(function(event) {
-            return !event.isEventsThroughEnabled() && event.isNormalPriority();
+            return !event.isEventsThroughEnabled();
         });
     };
 
     Game_Player.prototype.startMapEvent = function(x, y, triggers, normal) {
         if (!$gameMap.isEventRunning()) {
             $gameMap.eventsXy(x, y).forEach(function(event) {
-                if (!event.isPlayerThroughEnabled() && event.isTriggerIn(triggers) && event.isNormalPriority() === normal) {
+                if (event.isTriggerIn(triggers) && event.isNormalPriority() === normal &&
+                    (event.isTriggerIn([0]) || !event.isPlayerThroughEnabled())) {
                     event.start();
                 }
             });

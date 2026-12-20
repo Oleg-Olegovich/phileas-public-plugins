@@ -4,10 +4,12 @@
 // [Update History]
 // 2024.April.13 Ver1.0.0 First Release
 // 2024.August.21 Ver1.0.1 Fixed typo
+// 2026.December.14 Ver1.0.2 Restore the formation controller flag from a save
+// 2026.December.14 Ver1.0.3 Clarify MIT distribution terms and make the credits request optional
 
 /*:
  * @target MV
- * @plugindesc v1.0.1 Managing the swap of actors
+ * @plugindesc v1.0.3 Managing the swap of actors
  * @author Phileas
  *
  * @param enableSwitch
@@ -20,7 +22,7 @@
  * @text Save command state
  * @type boolean
  * @default true
- * @desc If true, the movement state will be restored when the save is loaded. Relevant if you use the plugin command.
+ * @desc Restores the controller's on/off state when loading a save. Applies to the enable and disable commands.
  * 
  * @param defaultLock
  * @text Locked positions by default
@@ -44,16 +46,18 @@
  * - LockPartyFormation x y - locks positions x and y
  *
  * [License]
- * This plugin is released under MIT license.
- * http://opensource.org/licenses/mit-license.php
+ * Released under the MIT License. You may use, modify, and distribute
+ * this plugin in commercial and non-commercial projects.
+ * When distributing a copy or a substantial portion of the plugin, retain
+ * the copyright notice and the license text.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * This means that you can freely use the plugin in non-commercial and commercial games and even edit it.
- * But be sure to include me in the credits!
+ * If you use this plugin in a game, please mention Phileas in the credits.
  */
  
 /*:ru
  * @target MV
- * @plugindesc v1.0.1 Управление перестановкой героев
+ * @plugindesc v1.0.3 Управление перестановкой героев
  * @author Phileas
  *
  * @param enableSwitch
@@ -66,7 +70,7 @@
  * @text Сохранить состояние команды
  * @type boolean
  * @default true
- * @desc Если true, состояние движения будет восстаналиваться при загрузке сохранения. Актуально, если вы используете команду плагина.
+ * @desc Восстанавливает состояние команд включения и выключения при загрузке сохранения.
  * 
  * @param defaultLock
  * @text Заблокированные позиции по умолчанию
@@ -89,11 +93,13 @@
  * - LockPartyFormation x y - блокирует места x и y
  *
  * [License]
- * Этот плагин распространяется по лицензии MIT.
- * http://opensource.org/licenses/mit-license.php
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
- * Это означает, что вы можете свободно использовать плагин в некоммерческих и коммерческих играх и даже редактировать его.
- * Но обязательно укажите меня в титрах!
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {
@@ -129,7 +135,7 @@
     DataManager.extractSaveContents = function(contents) {
         Origin_extractSaveContents.call(this, contents);
         if (saveState) {
-            stopPlayer = contents.phileasEnablePartyFormationController || false;
+            enable = contents.phileasEnablePartyFormationController || false;
         }
     };
 
