@@ -1,6 +1,6 @@
 =begin
 CSCA Toast Manager
-version: 1.1.3 (03.08.2020)
+version: 1.1.3 (by Phileas)
 Created by: Casper Gaming and Philes (Oleg Olegovich)
 
 Compatibility:
