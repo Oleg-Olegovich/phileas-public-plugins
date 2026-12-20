@@ -1,8 +1,8 @@
 //=============================================================================
 // Ramza Plugins - Pre-Title Splash Events
 // Ramza_PreTitleSplash_MV.js
-// v1.12-Phileas.1
-// 2026.December.14 Ver1.12-Phileas.1 Honor disclaimer settings and safely skip loading videos
+// v1.13-Phileas
+// 2026.December.14 Ver1.13-Phileas Honor disclaimer settings and safely skip loading videos
 //=============================================================================
 
 var Ramza = Ramza || {};
@@ -15,7 +15,7 @@ Imported['Ramza_PreTitleSplash_MV'] = true
 //=============================================================================
 /*:
  * @target MV
- * @plugindesc v1.12-Phileas.1 Disclaimer and splash screen (images, videos) prior to the title.
+ * @plugindesc v1.13-Phileas Disclaimer and splash screen (images, videos) prior to the title.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -118,7 +118,7 @@ Imported['Ramza_PreTitleSplash_MV'] = true
  * Changelog:
  * ============================================================================
  *
- * Version 1.12-Phileas.1:
+ * Version 1.13-Phileas:
  * - Respect the disclaimer toggle and apply the chosen window background.
  * - Allow skipping a video while it is loading.
  * - Install the HIME hook only when HIME is loaded first.
@@ -357,7 +357,7 @@ Imported['Ramza_PreTitleSplash_MV'] = true
 */
 /*:ru
  * @target MV
- * @plugindesc v1.12-Phileas.1 Дисклеймер, картинки и видео перед титульным экраном.
+ * @plugindesc v1.13-Phileas Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -463,7 +463,7 @@ Imported['Ramza_PreTitleSplash_MV'] = true
  * Журнал изменений:
  * ============================================================================
  *
- * Version 1.12-Phileas.1:
+ * Version 1.13-Phileas:
  * - Учтена настройка показа дисклеймера и исправлен фон вариантов выбора.
  * - Видео можно пропустить во время загрузки.
  * - Поддержка HIME включается, если HIME загружен раньше.

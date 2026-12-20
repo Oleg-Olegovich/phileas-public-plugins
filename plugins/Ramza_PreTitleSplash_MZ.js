@@ -2,8 +2,8 @@
 // Ramza Plugins - Pre-Title Splash Events
 // Ramza_PreTitleSplash_MZ.js
 // v1.12-Phileas.2
-// 2026.December.14 Ver1.12-Phileas.1 Restore the pre-title splash sequence on the MZ splash scene
-// 2026.December.14 Ver1.12-Phileas.2 Honor disclaimer settings and safely skip loading videos
+// 2026.December.14 Ver1.13-Phileas Restore the pre-title splash sequence on the MZ splash scene
+// 2026.December.14 Ver1.14-Phileas Honor disclaimer settings and safely skip loading videos
 //=============================================================================
 
 var Ramza = Ramza || {};
