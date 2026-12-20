@@ -1,11 +1,11 @@
 //=============================================================================
 // MOG_MapNameHud.js
 //=============================================================================
-// v1.1-Phileas.1 (2026.December.14) Initialize the HUD when loading older saves.
+// v1.2-Phileas (2026.December.14) Initialize the HUD when loading older saves.
 
 /*:
  * @target MZ
- * @plugindesc (v1.1-Phileas.1) Apresenta uma Hud com o nome do mapa.
+ * @plugindesc (v1.2-Phileas) Apresenta uma Hud com o nome do mapa.
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -83,7 +83,7 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.1-Phileas.1) +++
+ * +++ MOG Map Name Hud(v1.2-Phileas) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
@@ -97,7 +97,7 @@
  * =============================================================================
  * * HISTÓRICO
  * =============================================================================
- * (v1.1-Phileas.1) Inicializa o HUD ao carregar jogos salvos sem o plugin.
+ * (v1.2-Phileas) Inicializa o HUD ao carregar jogos salvos sem o plugin.
  * (v1.1-Phileas) Added font face option.  
  * (v1.1) Correção na função sort relativo a codificação.  
  *
@@ -105,7 +105,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc (v1.1-Phileas.1) Отображает HUD с названием карты
+ * @plugindesc (v1.2-Phileas) Отображает HUD с названием карты
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -184,7 +184,7 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.1-Phileas.1) +++
+ * +++ MOG Map Name Hud(v1.2-Phileas) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
@@ -200,7 +200,7 @@
  * =============================================================================
  * * ИСТОРИЯ ИЗМЕНЕНИЙ
  * =============================================================================
- * (v1.1-Phileas.1) Восстановление HUD при загрузке сохранений, сделанных без плагина.
+ * (v1.2-Phileas) Восстановление HUD при загрузке сохранений, сделанных без плагина.
  * (v1.1-Phileas) Добавил опцию "Название шрифта" и локализовал плагин на русский.  
  * (v1.1) Correção na função sort relativo a codificação.  
  *
