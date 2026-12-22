@@ -8,10 +8,11 @@
 // 2025.July.18 Ver1.1.0 Added confirmation window
 // 2026.December.14 Ver1.1.1 Correct input handling during movies and their confirmation window
 // 2026.December.17 Ver1.1.2 Keep cursor visibility settings when confirming a skip and stop the paused video on confirmation
+// 2026.December.22 Ver1.1.3 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.1.2 Movie playback with skip function
+ * @plugindesc v1.1.3 Movie playback with skip function
  * @author Phileas
  *
  * @param confirmationWindow
@@ -185,11 +186,15 @@
  * automatic file protection from deletion.
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -203,7 +208,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.2 Воспроизведение видео с опцией пропуска
+ * @plugindesc v1.1.3 Воспроизведение видео с опцией пропуска
  * @author Phileas
  *
  * @param confirmationWindow
@@ -378,11 +383,16 @@
  * 
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

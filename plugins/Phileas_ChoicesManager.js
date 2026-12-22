@@ -5,10 +5,11 @@
 // 2025.November.08 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Correct branch mapping and keep choices across message pages
 // 2026.December.14 Ver1.0.2 Skip all choice branches when the entire list is hidden
+// 2026.December.22 Ver1.0.3 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Advanced choices window management
+ * @plugindesc v1.0.3 Advanced choices window management
  * @author Phileas
  * 
  * @param combineChoices
@@ -87,6 +88,12 @@
  * This plugin is compatible with my other plugins,
  * for example - Phileas_InputSubWindowsInMessage (displays choices inside the message window).
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -99,7 +106,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Расширенное управление окном выборов
+ * @plugindesc v1.0.3 Расширенное управление окном выборов
  * @author Phileas
  * 
  * @param combineChoices
@@ -179,6 +186,13 @@
  * 
  * Этот плагин совместим с другими моими плагинами,
  * например - Phileas_InputSubWindowsInMessage (отображает выборы внутри окна сообщения).
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

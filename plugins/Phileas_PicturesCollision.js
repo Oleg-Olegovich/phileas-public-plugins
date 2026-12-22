@@ -8,10 +8,11 @@
 // 2026.December.14 Ver1.1.2 Check the picture shown or replaced before the sprites update that frame
 // 2026.December.17 Ver1.1.3 Reject zero-area pictures in collision checks, including rotated zero-scale pictures
 // 2026.December.20 Ver1.1.4 Check the current origin and geometry before the spriteset updates after moving a picture
+// 2026.December.22 Ver1.1.5 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.1.4 Picture collision search
+ * @plugindesc v1.1.5 Picture collision search
  * @author Phileas
  *
  * @command isColliding
@@ -43,11 +44,15 @@
  * Specify the ID of the pictures and the switch to which the result will be set.
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -61,7 +66,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.4 Поиск коллизии картинок
+ * @plugindesc v1.1.5 Поиск коллизии картинок
  * @author Phileas
  *
  * @command isColliding
@@ -93,11 +98,16 @@
  * Укажите ID картинок и переключатель, в который установится результат.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

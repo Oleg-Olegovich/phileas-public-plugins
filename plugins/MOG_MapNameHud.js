@@ -1,11 +1,12 @@
 //=============================================================================
 // MOG_MapNameHud.js
 //=============================================================================
+// v1.3-Phileas (2026.December.22) Add English help and update support and catalog links.
 // v1.2-Phileas (2026.December.14) Initialize the HUD when loading older saves.
 
 /*:
  * @target MZ
- * @plugindesc (v1.2-Phileas) Apresenta uma Hud com o nome do mapa.
+ * @plugindesc (v1.3-Phileas) Apresenta uma Hud com o nome do mapa.
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -83,7 +84,7 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.2-Phileas) +++
+ * +++ MOG Map Name Hud(v1.3-Phileas) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
@@ -94,9 +95,16 @@
  * MapName_Circle.png — se o círculo estiver ativado.
  * MapName_Particles.png — se as partículas estiverem ativadas e forem usadas.
  *
+ * Se esta modificação for útil, considere apoiar o trabalho de Phileas no Boosty.
+ * https://boosty.to/phileas
+ *
+ * Catálogo de plugins em inglês no GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * =============================================================================
  * * HISTÓRICO
  * =============================================================================
+ * (v1.3-Phileas) Adicionada ajuda em inglês e atualizados os links de apoio e do catálogo.
  * (v1.2-Phileas) Inicializa o HUD ao carregar jogos salvos sem o plugin.
  * (v1.1-Phileas) Added font face option.  
  * (v1.1) Correção na função sort relativo a codificação.  
@@ -105,7 +113,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc (v1.2-Phileas) Отображает HUD с названием карты
+ * @plugindesc (v1.3-Phileas) Отображает HUD с названием карты
  * @author Moghunter (Phileas mod)
  * @url https://mogplugins.wordpress.com
  *
@@ -184,7 +192,7 @@
  *
  * @help  
  * =============================================================================
- * +++ MOG Map Name Hud(v1.2-Phileas) +++
+ * +++ MOG Map Name Hud(v1.3-Phileas) +++
  * By Moghunter (Phileas mod)
  * https://mogplugins.wordpress.com
  * =============================================================================
@@ -197,12 +205,128 @@
  * MapName_Circle.png — если включён вращающийся круг.
  * MapName_Particles.png — если включены частицы и их количество больше нуля.
  *
+ * Если вам пригодилась эта модификация, пожалуйста, рассмотрите
+ * возможность поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * =============================================================================
  * * ИСТОРИЯ ИЗМЕНЕНИЙ
  * =============================================================================
+ * (v1.3-Phileas) Добавлена английская справка. Обновлены ссылки на поддержку и каталог.
  * (v1.2-Phileas) Восстановление HUD при загрузке сохранений, сделанных без плагина.
  * (v1.1-Phileas) Добавил опцию "Название шрифта" и локализовал плагин на русский.  
  * (v1.1) Correção na função sort relativo a codificação.  
+ *
+ */
+
+/*:en
+ * @target MZ
+ * @plugindesc (v1.3-Phileas) Displays a HUD with the map name.
+ * @author Moghunter (Phileas mod)
+ * @url https://mogplugins.wordpress.com
+ *
+ * @param Hud X-Axis
+ * @desc Horizontal position of the HUD.
+ * @default 250
+ *
+ * @param Hud Y-Axis
+ * @desc Vertical position of the HUD.
+ * @default 60
+ *
+ * @param Name X-Axis
+ * @desc Horizontal position of the map name.
+ * @default 80
+ *
+ * @param Name Y-Axis
+ * @desc Vertical position of the map name.
+ * @default 15
+ *
+ * @param Duration
+ * @desc Display time in frames.
+ * @default 160
+ *
+ * @param Font Face
+ * @default GameFont
+ *
+ * @param Font Size
+ * @desc Size of the font.
+ * @default 20
+ *
+ * @param Font Italic
+ * @desc Draws the map name in italics.
+ * @default false
+ *
+ * @param Slide Animation
+ * @desc Enables the slide animation.
+ * @default true
+ *
+ * @param Zoom Animation
+ * @desc Enables the zoom animation.
+ * @default false
+ *
+ * @param Zoom Text Animation
+ * @desc Applies the zoom animation to the text only.
+ * @default true
+ *
+ * @param Particle Animation
+ * @desc Enables the particle animation.
+ * @default true
+ *
+ * @param Particles Number
+ * @desc Number of particles.
+ * @default 15
+ *
+ * @param Circle Animation
+ * @desc Enables the rotating circle.
+ * @default true
+ *
+ * @param Circle X-Axis
+ * @desc Horizontal position of the circle.
+ * @default -120
+ *
+ * @param Circle Y-Axis
+ * @desc Vertical position of the circle.
+ * @default 0
+ *
+ * @param Circle Z-Index
+ * @desc The circle's layer.
+ * 0 - Behind the HUD background. 1 - In front of it.
+ * @default 0
+ *
+ * @param Circle Rotation Speed
+ * @desc Rotation speed of the circle.
+ * @default 0.01
+ *
+ * @help
+ * =============================================================================
+ * +++ MOG Map Name Hud(v1.3-Phileas) +++
+ * By Moghunter (Phileas mod)
+ * https://mogplugins.wordpress.com
+ * =============================================================================
+ * Displays a HUD with the current map name.
+ * Place the images in img/system/.
+ *
+ * MapName.png - HUD background.
+ * MapName_Circle.png - used when the rotating circle is enabled.
+ * MapName_Particles.png - used when the particle animation is enabled and
+ * the particle count is greater than zero.
+ *
+ * If you find this mod useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
+ * =============================================================================
+ * * CHANGELOG
+ * =============================================================================
+ * (v1.3-Phileas) Added English help and updated support and catalog links.
+ * (v1.2-Phileas) Initialize the HUD when loading a game saved without the plugin.
+ * (v1.1-Phileas) Added the font face option.
+ * (v1.1) Fixed an encoding issue in the sort function.
  *
  */
 

@@ -20,10 +20,11 @@
 // 2026.December.13 Ver1.3.6 Fix grid navigation, input limits, and keyboard cleanup
 // 2026.December.14 Ver1.3.7 Accept empty variable input when allowed and reject inconsistent length bounds
 // 2026.December.20 Ver1.3.8 Apply the space restriction to the actual space key and preserve unchanged localized names
+// 2026.December.22 Ver1.3.9 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.3.8 Input window for names and variable values
+ * @plugindesc v1.3.9 Input window for names and variable values
  * @author Phileas
  *
  * @command nameInput
@@ -262,12 +263,16 @@
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -280,7 +285,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.8 Окно ввода имён и значений переменных
+ * @plugindesc v1.3.9 Окно ввода имён и значений переменных
  * @author Phileas
  *
  * @command nameInput
@@ -519,13 +524,18 @@
  * разрешена, Escape закрывает окно.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
  * Patreon: https://www.patreon.com/treeverse_games
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать
  * в коммерческих и некоммерческих проектах, изменять и распространять.

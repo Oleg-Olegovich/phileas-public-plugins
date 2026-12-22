@@ -8,10 +8,11 @@
 // 2024.April.20 Ver1.1.2 Fixed event command.
 // 2026.December.14 Ver1.1.3 Register commands for this variant and skip missing events
 // 2026.December.20 Ver1.1.4 Use the current event position and loop-map distances for label visibility and direction
+// 2026.December.22 Ver1.1.5 Add Russian help and update support and catalog links
 
 /*:
  * @target MZ
- * @plugindesc v1.1.4 Labels above map events
+ * @plugindesc v1.1.5 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -103,8 +104,6 @@
  *
  * 
  * @help
- * Boosty: https://boosty.to/phileas
- *
  * The plugin adds labels above map events.
  *
  * Use the note field. It is located to the right of the name field in the event editor. 
@@ -128,6 +127,12 @@
  * 5) Show the player label - displays the player label; if the invisible player label is hidden and the player is invisible, then you will not see the label.
  * 6) Hide the player label - hides the player label.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -136,6 +141,149 @@
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
  * If you use this plugin in a game, please mention Phileas in the credits.
+ */
+
+/*:ru
+ * @target MZ
+ * @plugindesc v1.1.5 Надписи над событиями карты (без изображений)
+ * @author Phileas
+ *
+ * @param Draw by default
+ * @text Показывать по умолчанию
+ * @type boolean
+ * @default true
+ * @desc Показывать надписи автоматически после загрузки карты.
+ *
+ * @param Default x offset
+ * @text Смещение по X по умолчанию
+ * @type number
+ * @default 0
+ * @desc Используется, если значение не задано в теге.
+ *
+ * @param Default y offset
+ * @text Смещение по Y по умолчанию
+ * @type number
+ * @default 25
+ * @desc Используется, если значение не задано в теге.
+ *
+ * @param Default font size
+ * @text Размер шрифта по умолчанию
+ * @type number
+ * @default 26
+ * @desc Используется, если значение не задано в теге.
+ *
+ * @param Default distance
+ * @text Расстояние по умолчанию
+ * @type number
+ * @default 500
+ * @desc Расстояние, за которым надпись скрывается, если значение не задано в теге.
+ *
+ * @param Default check direction
+ * @text Проверять направление взгляда по умолчанию
+ * @type boolean
+ * @default false
+ * @desc Скрывать надпись, если игрок не смотрит в сторону события и значение не задано в теге.
+ *
+ * @param Minimum width
+ * @text Минимальная ширина
+ * @type number
+ * @default 130
+ * @desc Минимальная ширина окна надписи.
+ *
+ * @param Default player label
+ * @text Надпись над игроком по умолчанию
+ * @type string
+ * @desc Надпись над персонажем игрока до её изменения командой. Оставьте поле пустым, чтобы скрыть надпись.
+ *
+ * @param Hide the invisible character label
+ * @text Скрывать надпись над невидимым персонажем
+ * @type boolean
+ * @default true
+ * @desc Скрывать надпись над невидимым персонажем.
+ *
+ * @command showAllLabels
+ * @text Показать все надписи
+ * @desc Показывает надписи на карте с учётом настройки видимости.
+ *
+ * @command hideAllLabels
+ * @text Скрыть все надписи
+ * @desc Скрывает все надписи на карте.
+ *
+ * @command redrawAllLabels
+ * @text Перерисовать все надписи
+ * @desc Обновляет содержимое окон надписей.
+ *
+ * @command setLabelText
+ * @text Задать надпись по ID события
+ * @desc Меняет текст надписи над выбранным событием.
+ * @arg eventId
+ * @text ID события
+ * @type number
+ * @desc Укажите положительный ID события.
+ * @default 1
+ * @arg text
+ * @text Текст
+ * @type string
+ * @desc Введите текст надписи. Оставьте поле пустым, чтобы скрыть надпись.
+ * @default <LabelText:text>
+ *
+ * @command setPlayerLabelText
+ * @text Задать надпись над игроком
+ * @desc Меняет текст надписи над персонажем игрока.
+ * @arg text
+ * @text Текст
+ * @type string
+ * @desc Введите текст надписи. Оставьте поле пустым, чтобы скрыть надпись.
+ * @default <LabelText:text>
+ *
+ * @command showPlayerLabel
+ * @text Показать надпись над игроком
+ * @desc Показывает надпись над персонажем игрока с учётом настройки видимости.
+ *
+ * @command hidePlayerLabel
+ * @text Скрыть надпись над игроком
+ * @desc Скрывает надпись над персонажем игрока.
+ *
+ *
+ * @help
+ * Плагин добавляет текстовые надписи над событиями карты.
+ *
+ * Добавьте тег <LabelText:Name> в поле "Заметка" в редакторе события.
+ * Этот тег показывает надпись "Name". В тексте можно использовать
+ * управляющие коды RPG Maker.
+ *
+ * Остальные теги необязательны. Если тега нет, используются настройки
+ * плагина по умолчанию.
+ *
+ * <LabelFontSize:26> - размер шрифта.
+ * <LabelXOffset:0> - горизонтальное смещение надписи.
+ * <LabelYOffset:25> - вертикальное смещение надписи.
+ * <LabelDistance:50> - расстояние, за которым надпись скрывается.
+ * <LabelCheckDirection:yes> - скрывает надпись, если игрок не смотрит на событие.
+ * <LabelHideInvisible:yes> - скрывает надпись над невидимым событием.
+ *
+ * Чтобы добавить надпись над персонажем игрока, используйте параметр плагина
+ * или команду "Задать надпись над игроком". Поддерживаются те же теги.
+ *
+ * Команды плагина позволяют показать, скрыть и перерисовать надписи на карте,
+ * изменить текст по ID события, а также изменить, показать или скрыть
+ * надпись над персонажем игрока.
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
+ * [License]
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 (function() {

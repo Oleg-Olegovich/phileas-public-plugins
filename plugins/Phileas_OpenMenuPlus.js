@@ -10,10 +10,11 @@
 // 2025.November.30 Ver1.0.4 Fixed state restoring
 // 2026.December.13 Ver1.0.5 Restore dialogue choices and reserve Escape for the menu
 // 2026.December.14 Ver1.0.6 Restore dialogue after hidden choices and document menu access during events without messages
+// 2026.December.22 Ver1.0.7 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.6 Open the menu during event processing (messages and choices)
+ * @plugindesc v1.0.7 Open the menu during event processing (messages and choices)
  * @author Phileas
  *
  * 
@@ -36,11 +37,15 @@
  *-----------------------------------------------------------------------------
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -54,7 +59,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.6 Открывает меню во время обработки событий (сообщения и выборы)
+ * @plugindesc v1.0.7 Открывает меню во время обработки событий (сообщения и выборы)
  * @author Phileas
  *
  * 
@@ -77,11 +82,16 @@
  *-----------------------------------------------------------------------------
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

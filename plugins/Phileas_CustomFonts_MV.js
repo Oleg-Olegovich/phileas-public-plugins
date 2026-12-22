@@ -6,10 +6,11 @@
 // 2026.December.14 Ver1.0.1 Declare RPG Maker MV as the target engine
 // 2026.December.14 Ver1.0.2 Handle empty font settings and restore defaults for font entries
 // 2026.December.14 Ver1.0.3 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.22 Ver1.0.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.0.3 Assigns custom fonts to custom font families
+ * @plugindesc v1.0.4 Assigns custom fonts to custom font families
  * @author Phileas
  *
  * @param fonts
@@ -24,6 +25,12 @@
  * For example, you have a paper.ttf font and you want to use it in the library plugin.
  * You can add a font to Phileas_CustomFonts_MV, specify "paper.ttf" in the "File" field, specify "BookFont" in the "Family" field.
  * After that, use "BookFont" in the settings of the desired plugin.
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -47,7 +54,7 @@
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.3 Назначает кастомные шрифты кастомным семействам шрифтов
+ * @plugindesc v1.0.4 Назначает кастомные шрифты кастомным семействам шрифтов
  * @author Phileas
  *
  * @param fonts
@@ -62,6 +69,13 @@
  * К примеру, у вас шрифт paper.ttf и вы хотите его использовать в плагине библиотеки.
  * Вы можете добавить шрифт в Phileas_CustomFonts_MV, в поле "Файл" укажите "paper.ttf", в поле "Семейство" укажите "BookFont".
  * После этого используйте "BookFont" в настройках нужного плагина.
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

@@ -9,10 +9,11 @@
 // 2026.December.14 Ver1.1.3 Capture numbered and named saves at the same time as Global Data
 // 2026.December.17 Ver1.1.4 Queue numbered plugin saves with stock saves to keep the catalog consistent when a write fails
 // 2026.December.20 Ver1.1.5 Reject unsafe saves during pending input and prevent saving or loading from battle
+// 2026.December.22 Ver1.1.6 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.1.5 Extends save control
+ * @plugindesc v1.1.6 Extends save control
  * @author Phileas
  *
  * @command enableAutosave
@@ -112,11 +113,15 @@
  *-----------------------------------------------------------------------------
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -130,7 +135,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.1.5 Расширяет управление сохранениями
+ * @plugindesc v1.1.6 Расширяет управление сохранениями
  * @author Phileas
  *
  * @command enableAutosave
@@ -230,11 +235,16 @@
  *-----------------------------------------------------------------------------
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

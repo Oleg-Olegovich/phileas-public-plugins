@@ -30,10 +30,11 @@
 // 2026.December.14 Ver1.5.11 Synchronize fullscreen with the browser and restore it after a user gesture if required
 // 2026.December.14 Ver1.5.12 Apply the configured text speed with Skipping Messages in either plugin order
 // 2026.December.17 Ver1.5.13 Read the current game switches and variables when rebuilding the options window
+// 2026.December.22 Ver1.5.14 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.5.13 Configures the options menu, adds an unlimited number of custom options
+ * @plugindesc v1.5.14 Configures the options menu, adds an unlimited number of custom options
  * @author Phileas
  *
  * @param Options
@@ -132,12 +133,16 @@
  * You can also use Volume offset to adjust the step length when changing the volume of music and sounds.
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -150,7 +155,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.5.13 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
+ * @plugindesc v1.5.14 Настраивает меню опций, добавляет неограниченное количество пользовательских опций
  * @author Phileas
  *
  * @param Options
@@ -259,12 +264,17 @@
  * Вы также можете использовать Volume offset для регулировки длины шага при изменении громкости музыки и звуков.
  * 
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Телеграм: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать
  * в коммерческих и некоммерческих проектах, изменять и распространять.

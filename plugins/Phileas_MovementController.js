@@ -6,10 +6,11 @@
 // 2024.May.30 Ver1.0.1 Fixed switch parameters
 // 2024.August.07 Ver1.0.2 Diagonal movement compatibility
 // 2026.December.13 Ver1.0.3 Invert only the player movement direction
+// 2026.December.22 Ver1.0.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.3 Controls the movement of the player and events
+ * @plugindesc v1.0.4 Controls the movement of the player and events
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -81,6 +82,12 @@
  * For the player, movement is blocked only through input.
  * Even with the switch on, you can specify a route through the event command.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -93,7 +100,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.3 Контроль движения игрока и событий
+ * @plugindesc v1.0.4 Контроль движения игрока и событий
  * @author Phileas
  *
  * @param playerMovementSwitch
@@ -165,6 +172,13 @@
  * Для игрока движение блокируется только через ввод.
  * Даже при включённом переключателе вы можете указать маршрут через команду события.
  *
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

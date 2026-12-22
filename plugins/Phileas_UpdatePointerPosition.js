@@ -8,10 +8,11 @@
 // 2025.February.27 Ver1.1.2 Fixed disabling
 // 2025.June.10 Ver1.2.0 Fixed compatibility with the web environment
 // 2026.December.13 Ver1.2.1 Reset the tracker to its configured default on New Game
+// 2026.December.22 Ver1.2.2 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.2.1
+ * @plugindesc v1.2.2
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -45,7 +46,11 @@
  * The plugin provides one command - switchPlugin. 
  * It allows you to enable or disable the plugin.
  *
- * Boosty: https://boosty.to/phileas
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -59,7 +64,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc  v1.2.1
+ * @plugindesc  v1.2.2
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -93,7 +98,12 @@
  * Плагин предоставляет одну команду - switchPlugin.
  * Она позволяет включить или выключить плагин.
  * 
- * Boosty: https://boosty.to/phileas
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

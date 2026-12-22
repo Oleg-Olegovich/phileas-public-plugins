@@ -22,10 +22,11 @@
 // 2026.December.14 Ver1.3.12 Apply cursor changes immediately, handle sparse event IDs, and avoid parallel animation callbacks
 // 2026.December.17 Ver1.3.13 Reset cursor visibility on New Game, restore the basic cursor over plain events, and decode encrypted cursor images
 // 2026.December.20 Ver1.3.14 Skip inactive event pages, restore event trigger flags, reset cursor settings on New Game, and fix left-button and offset settings
+// 2026.December.22 Ver1.3.15 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.3.14 Advanced cursor configuration
+ * @plugindesc v1.3.15 Advanced cursor configuration
  * @author Phileas
  *
  * @param basicCursors
@@ -259,11 +260,15 @@
  * If the cursor image is not displayed, try to reduce its size.
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -369,7 +374,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.14 Расширенная конфигурация курсора
+ * @plugindesc v1.3.15 Расширенная конфигурация курсора
  * @author Phileas
  *
  * @param basicCursors
@@ -604,11 +609,16 @@
  * Если картинка курсора не отображается, попробуйте уменьшить её размер.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

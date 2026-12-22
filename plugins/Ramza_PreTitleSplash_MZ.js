@@ -1,9 +1,10 @@
 //=============================================================================
 // Ramza Plugins - Pre-Title Splash Events
 // Ramza_PreTitleSplash_MZ.js
-// v1.12-Phileas.2
+// v1.15-Phileas
 // 2026.December.14 Ver1.13-Phileas Restore the pre-title splash sequence on the MZ splash scene
 // 2026.December.14 Ver1.14-Phileas Honor disclaimer settings and safely skip loading videos
+// 2026.December.22 Ver1.15-Phileas Update support and catalog links in the plugin help
 //=============================================================================
 
 var Ramza = Ramza || {};
@@ -16,7 +17,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 //=============================================================================
 /*:
  * @target MZ
- * @plugindesc v1.12-Phileas.2 Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen.
+ * @plugindesc v1.15-Phileas Enables a configurable splash screen which shows images, or plays videos in sequence prior to the title screen.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -78,6 +79,12 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * This is a modification of the original plugin created by Ramza.
  * The author of the modification is Phileas.
  *
+ * If you find this mod useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * This plugin allows you to show one or more splash screen before the title
  * screen loads. A screen can be a static image, or a video.
  *
@@ -118,6 +125,9 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * ============================================================================
  * Changelog:
  * ============================================================================
+ *
+ * Version 1.15-Phileas:
+ * - Updated support and catalog links for the Phileas mod.
  *
  * Version 1.12-Phileas.2:
  * - Respect the disclaimer toggle and apply the chosen window background.
@@ -358,7 +368,7 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
 */
 /*:ru
  * @target MZ
- * @plugindesc v1.12-Phileas.2 Дисклеймер, картинки и видео перед титульным экраном.
+ * @plugindesc v1.15-Phileas Дисклеймер, картинки и видео перед титульным экраном.
  * @author Ramza & Phileas
  *
  * @param SkipMode
@@ -422,6 +432,13 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * 
  * Локализация плагина на русский язык - Phileas.
  *
+ * Если вам пригодилась эта модификация, пожалуйста, рассмотрите
+ * возможность поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * Этот плагин позволяет вам показывать одну или несколько заставок перед
  * загрузкой титульного экрана. Экраном может быть статичное изображение или видео.
  *
@@ -463,6 +480,9 @@ Imported['Ramza_PreTitleSplash_MZ'] = true
  * ============================================================================
  * Журнал изменений:
  * ============================================================================
+ *
+ * Version 1.15-Phileas:
+ * - Обновлены ссылки на поддержку и каталог в справке модификации.
  *
  * Version 1.12-Phileas.2:
  * - Учтена настройка показа дисклеймера и исправлен фон вариантов выбора.

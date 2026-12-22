@@ -7,10 +7,11 @@
 // 2025.January.01 Ver1.1.1
 // 2025.February.27 Ver1.1.2 Fixed disabling
 // 2026.December.14 Ver1.1.3 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.22 Ver1.1.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.1.3
+ * @plugindesc v1.1.4
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -42,7 +43,11 @@
  * Phileas_UpdatePointerPosition_SwitchPlugin true
  * Phileas_UpdatePointerPosition_SwitchPlugin false
  *
- * Boosty: https://boosty.to/phileas
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -56,7 +61,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.1.3
+ * @plugindesc v1.1.4
  * @author Phileas
  *
  * @param isEnabledDefault
@@ -88,7 +93,12 @@
  * Phileas_UpdatePointerPosition_SwitchPlugin true
  * Phileas_UpdatePointerPosition_SwitchPlugin false
  * 
- * Boosty: https://boosty.to/phileas
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать
