@@ -17,10 +17,11 @@
 // 2026.December.14 Ver1.4.1 Keep event notes intact and restore label settings across saves
 // 2026.December.17 Ver1.4.2 Keep original and previously overridden label tags across maps and saves, and fix image chooser directories
 // 2026.December.20 Ver1.4.3 Use the current event position and loop-map distances for label visibility and direction
+// 2026.December.22 Ver1.4.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.4.3 Labels above map events
+ * @plugindesc v1.4.4 Labels above map events
  * @author Phileas
  *
  * @param Draw by default
@@ -254,8 +255,6 @@
  *
  * 
  * @help
- * GitHub: https://github.com/Oleg-Olegovich/phileas-public-plugins
- *
  * The plugin adds labels above map events.
  *
  * Use the note field. It is located to the right of the name field in the event editor. 
@@ -296,6 +295,12 @@
  * 7) Show the player label - displays the player label; if the invisible player label is hidden and the player is invisible, then you will not see the label.
  * 8) Hide the player label - hides the player label.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -308,7 +313,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.4.3 Надписи над событиями карты
+ * @plugindesc v1.4.4 Надписи над событиями карты
  * @author Phileas
  *
  * @param Draw by default
@@ -552,8 +557,6 @@
  *
  * 
  * @help
- * GitHub: https://github.com/Oleg-Olegovich/phileas-public-plugins
- *
  * Плагин добавляет надписи над событиями карты.
  *
  * Используйте поле "Заметка". Оно расположено справа от поля "Название" в редакторе событий.
@@ -593,6 +596,13 @@
  * 6) Установить надпись игрока
  * 7) Показать надпись игрока
  * 8) Скрыть надпись игрока
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

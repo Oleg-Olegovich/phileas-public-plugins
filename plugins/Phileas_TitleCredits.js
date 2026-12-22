@@ -5,10 +5,11 @@
 // 2025.Sep.06 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Correct the scroll range and redraw visible credits
 // 2026.December.17 Ver1.0.2 Use the measured line heights for credits with font-size escape codes
+// 2026.December.22 Ver1.0.3 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Adds a "Credits" command to the title screen
+ * @plugindesc v1.0.3 Adds a "Credits" command to the title screen
  * @author Phileas
  *
  * @param credits
@@ -64,12 +65,16 @@
  *
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  *-----------------------------------------------------------------------------
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -83,7 +88,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Добавляет на титульный экран кнопку "Благодарности"
+ * @plugindesc v1.0.3 Добавляет на титульный экран кнопку "Благодарности"
  * @author Phileas
  *
  * @param credits
@@ -142,12 +147,17 @@
  *
  * 
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  *-----------------------------------------------------------------------------
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

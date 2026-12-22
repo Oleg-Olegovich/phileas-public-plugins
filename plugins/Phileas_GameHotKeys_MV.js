@@ -10,10 +10,11 @@
 // 2025.January.01 Ver1.2.0 Removed unused event listeners
 // 2026.December.14 Ver1.2.1 Declare RPG Maker MV as the target engine
 // 2026.December.14 Ver1.2.2 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.22 Ver1.2.3 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.2.2 Assigns common events and switches to keyboard, gamepad, and mouse keys
+ * @plugindesc v1.2.3 Assigns common events and switches to keyboard, gamepad, and mouse keys
  * @author Phileas
  *
  * @param Common events
@@ -91,12 +92,16 @@
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -158,7 +163,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.2.2 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
+ * @plugindesc v1.2.3 Назначает общие события и переключатели на клавиши клавиатуры, геймпада и мыши
  * @author Phileas
  *
  * @param Common events
@@ -236,13 +241,18 @@
  * Если назначено общее событие, оно выполняется. Не рекомендуется указывать параллельное или автоматическое событие. Если назначен переключатель, его значение меняется на обратное.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
  * Patreon: https://www.patreon.com/treeverse_games
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать
  * в коммерческих и некоммерческих проектах, изменять и распространять.

@@ -5,10 +5,11 @@
 // 2023.June.21 Ver1.0.0 First Release
 // 2023.August.13 Ver1.2.0 Added save state parameter. The movement state is reset when a new game starts.
 // 2026.December.14 Ver1.2.1 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.22 Ver1.2.2 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.2.1 Prohibit the player's movement
+ * @plugindesc v1.2.2 Prohibit the player's movement
  * @author Phileas
  *
  * @param Movement switch
@@ -26,6 +27,12 @@
  *
  * The plugin only blocks movement through input. Even with the switch on, you can specify a route via the events command.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -38,7 +45,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.2.1 Блокирует движение персонажа игрока
+ * @plugindesc v1.2.2 Блокирует движение персонажа игрока
  * @author Phileas
  *
  * @param Movement switch
@@ -56,6 +63,13 @@
  *
  * Плагин блокирует только движение через ввод. Даже при включённом переключателе вы можете указать маршрут через команду события.
  *
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

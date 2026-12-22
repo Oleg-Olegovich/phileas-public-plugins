@@ -6,10 +6,11 @@
 // 2024.August.21 Ver1.0.1 Fixed typo
 // 2026.December.14 Ver1.0.2 Restore the formation controller flag from a save
 // 2026.December.14 Ver1.0.3 Clarify MIT distribution terms and make the credits request optional
+// 2026.December.22 Ver1.0.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.0.3 Managing the swap of actors
+ * @plugindesc v1.0.4 Managing the swap of actors
  * @author Phileas
  *
  * @param enableSwitch
@@ -45,6 +46,12 @@
  * - DisablePartyFormationController - disables the application of settings
  * - LockPartyFormation x y - locks positions x and y
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -57,7 +64,7 @@
  
 /*:ru
  * @target MV
- * @plugindesc v1.0.3 Управление перестановкой героев
+ * @plugindesc v1.0.4 Управление перестановкой героев
  * @author Phileas
  *
  * @param enableSwitch
@@ -91,6 +98,13 @@
  * - EnablePartyFormationController - включает применение настроек
  * - DisablePartyFormationController - выключает применение настроек
  * - LockPartyFormation x y - блокирует места x и y
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

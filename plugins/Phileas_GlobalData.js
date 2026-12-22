@@ -7,10 +7,11 @@
 // 2026.December.14 Ver1.0.2 Await global writes in events and preserve the active game when a write fails
 // 2026.December.14 Ver1.0.3 Capture global and slot data together, roll back failed writes, and isolate cached values
 // 2026.December.17 Ver1.0.4 Recover the previous globals, slot, and catalog after an interrupted save
+// 2026.December.22 Ver1.0.5 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.4 Save switches, variables, and other data to a global file
+ * @plugindesc v1.0.5 Save switches, variables, and other data to a global file
  * @author Phileas
  * 
  *
@@ -236,11 +237,15 @@
  *-----------------------------------------------------------------------------
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
  *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -254,7 +259,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.4 Сохраняйте переключатели, переменные и другие данные в глобальный файл
+ * @plugindesc v1.0.5 Сохраняйте переключатели, переменные и другие данные в глобальный файл
  * @author Phileas
  * 
  *
@@ -481,11 +486,16 @@
  *-----------------------------------------------------------------------------
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

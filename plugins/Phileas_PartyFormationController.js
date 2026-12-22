@@ -5,10 +5,11 @@
 // 2024.April.13 Ver1.0.0 First Release
 // 2024.August.21 Ver1.0.1 Fixed typo
 // 2026.December.14 Ver1.0.2 Keep locked positions scoped to party formation and saved games
+// 2026.December.22 Ver1.0.3 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.2 Managing the swap of actors
+ * @plugindesc v1.0.3 Managing the swap of actors
  * @author Phileas
  *
  * @param enableSwitch
@@ -61,6 +62,12 @@
  * - Disable - disables the application of settings
  * - Lock - locks the specified positions
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -73,7 +80,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.2 Управление перестановкой героев
+ * @plugindesc v1.0.3 Управление перестановкой героев
  * @author Phileas
  *
  * @param enableSwitch
@@ -124,6 +131,13 @@
  * - Включить - включает применение настроек
  * - Выключить - выключает применение настроек
  * - Заблокировать - блокирует указанные места
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

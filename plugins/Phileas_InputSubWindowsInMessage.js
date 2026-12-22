@@ -7,10 +7,11 @@
 // 2025.November.08 Ver1.1.1 Refactoring
 // 2026.December.13 Ver1.1.2 Keep the speaker name and touch Cancel button visible
 // 2026.December.20 Ver1.1.3 Paginate text at the configured height and redraw the dimmed background when choices expand the window
+// 2026.December.22 Ver1.1.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.1.3 Choices and number input windows in message window
+ * @plugindesc v1.1.4 Choices and number input windows in message window
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -46,6 +47,12 @@
  * 
  * This plugin displays choices and number input windows in message window.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -58,7 +65,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.1.3 Окна выбора и ввода числа в окне сообщения
+ * @plugindesc v1.1.4 Окна выбора и ввода числа в окне сообщения
  * @author Phileas
  * 
  * @param numVisibleRows
@@ -93,6 +100,13 @@
  * @help
  * 
  * Этот плагин отображает окна выбора и ввода числа в окне сообщения.
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

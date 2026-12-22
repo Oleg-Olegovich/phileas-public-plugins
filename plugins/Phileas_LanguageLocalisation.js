@@ -23,10 +23,11 @@
 // 2026.December.13 Ver1.3.5 Refresh localized BGM and BGS buffers and update SheetJS
 // 2026.December.17 Ver1.3.6 Translate the full actor name before applying the name input limit and restore the translated default
 // 2026.December.20 Ver1.3.7 Resolve nested translation keys in titles and other text while stopping at cycles
+// 2026.December.22 Ver1.3.8 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.3.7 Language localizations of text in the game
+ * @plugindesc v1.3.8 Language localizations of text in the game
  * @author Phileas
  * 
  * @param option
@@ -284,12 +285,16 @@
  * 
  * 
  * You can always write to the author if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  *-----------------------------------------------------------------------------
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
@@ -357,7 +362,7 @@
 
 /*:ru
  * @target MZ
- * @plugindesc v1.3.7 Языковые локализации текста в игре
+ * @plugindesc v1.3.8 Языковые локализации текста в игре
  * @author Phileas
  * 
  * @param option
@@ -616,12 +621,17 @@
  * 
  * 
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  *-----------------------------------------------------------------------------
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

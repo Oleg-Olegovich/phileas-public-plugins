@@ -16,10 +16,11 @@
 // 2026.December.13 Ver1.1.8 Wrap expanded text and use the native portrait margin
 // 2026.December.14 Ver1.1.9 Use engine pagination to keep variable-height lines and the final choice in order
 // 2026.December.17 Ver1.1.10 Wrap queued messages using the pending message window width regardless of plugin order
+// 2026.December.22 Ver1.1.11 Add Russian help and update support and catalog links
 
 /*:
  * @target MZ
- * @plugindesc v1.1.10 Automatic text wrapping.
+ * @plugindesc v1.1.11 Automatic text wrapping.
  * @author Phileas
  *
  * @command getWrappedText
@@ -75,12 +76,16 @@
  * The same applies to the text size setting (\FS[x]).
  *
  * You can always write to the author if you need support for other windows. Or if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -89,6 +94,85 @@
  * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
  *
  * If you use this plugin in a game, please mention Phileas in the credits.
+ */
+
+/*:ru
+ * @target MZ
+ * @plugindesc v1.1.11 Автоматический перенос текста.
+ * @author Phileas
+ *
+ * @command getWrappedText
+ * @text Записать перенесённый текст в переменную
+ * @desc Переносит текст на заданной ширине, сохраняя символы и управляющие коды.
+ *
+ * @arg text
+ * @text Текст
+ * @type string
+ * @desc Введите непустой текст.
+ * @default String
+ *
+ * @arg fontName
+ * @text Название шрифта
+ * @type combo
+ * @option GameFont
+ * @option Arial
+ * @option Courier New
+ * @option SimHei
+ * @option Heiti TC
+ * @option Dotum
+ * @option AppleGothic
+ * @desc Шрифт текста.
+ * @default GameFont
+ *
+ * @arg fontSize
+ * @text Размер шрифта
+ * @type number
+ * @desc Введите положительное число.
+ * @default 26
+ *
+ * @arg maxWidth
+ * @text Максимальная ширина текста
+ * @type number
+ * @desc Введите положительное число.
+ * @default 700
+ *
+ * @arg variableId
+ * @text Переменная
+ * @type variable
+ * @desc Текст с переносами будет записан в эту переменную.
+ * @default 1
+ *
+ *
+ * @help
+ * Плагин автоматически переносит текст, который не помещается по ширине окна.
+ * Поддерживаются окна сообщений и окна плагина TAA_BookMenu.
+ *
+ * Команда getWrappedText переносит текст и записывает результат в переменную.
+ *
+ * При переносе сохраняются цвет текста (\C[x]) и размер шрифта (\FS[x]),
+ * в том числе при переходе на следующую страницу окна сообщения.
+ *
+ * Если вам нужна поддержка других окон или дополнительные функции,
+ * вы можете написать автору.
+ * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
+ * Email: olek.olegovich gmail.com
+ * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
+ * [License]
+ * Плагин распространяется по лицензии MIT. Его можно использовать
+ * в коммерческих и некоммерческих проектах, изменять и распространять.
+ * При распространении копии плагина или его существенной части
+ * сохраняйте уведомление об авторских правах и текст лицензии.
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/LICENSE
+ *
+ * Если вы используете плагин в игре, пожалуйста, укажите Phileas в титрах.
  */
 
 "use strict";

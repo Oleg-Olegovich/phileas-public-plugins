@@ -6,10 +6,11 @@
 // 2026.December.14 Ver1.0.1 Queue picture common events in order and load saves made without the plugin
 // 2026.December.14 Ver1.0.2 Clarify MIT distribution terms and make the credits request optional
 // 2026.December.20 Ver1.0.3 Keep a click bound to the picture that received the press if its slot is reused
+// 2026.December.22 Ver1.0.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MV
- * @plugindesc v1.0.3 Triggering of the switch/variable/common event when the pointer acts with the picture
+ * @plugindesc v1.0.4 Triggering of the switch/variable/common event when the pointer acts with the picture
  * @author Phileas
  *
  * @help
@@ -65,12 +66,16 @@
  * After deleting an picture, all triggers associated with its number are also deleted.
  *
  * You can always write to the author if you need support for other windows. Or if you need other features or even plugins.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -83,7 +88,7 @@
 
 /*:ru
  * @target MV
- * @plugindesc v1.0.3 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
+ * @plugindesc v1.0.4 Срабатывание переключателя/переменной/общего события при действии указателя с картинкой
  * @author Phileas
  * 
  * @help
@@ -140,11 +145,16 @@
  * После удаления картинки все привязанные к её номеру триггеры тоже удаляются.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

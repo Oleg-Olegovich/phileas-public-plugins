@@ -6,10 +6,11 @@
 // 2026.December.14 Ver1.0.1 Remove the unrelated event-label reset
 // 2026.December.14 Ver1.0.2 Preserve event-to-event collisions at all priorities in Default mode
 // 2026.December.17 Ver1.0.3 Allow Action Button events to start when the player can pass through them
+// 2026.December.22 Ver1.0.4 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.3 Advanced event passability settings
+ * @plugindesc v1.0.4 Advanced event passability settings
  * @author Phileas
  * 
  * @command setEventPassabilityLocal
@@ -80,6 +81,12 @@
  * <Passability:events> - the event will pass through other events, but will collide with the player.
  * <Passability:player-and-events> - The event will pass through the player and other events.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -92,7 +99,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.3 Расширенная настройка проходимости событий
+ * @plugindesc v1.0.4 Расширенная настройка проходимости событий
  * @author Phileas
  *
  * @command setEventPassabilityLocal
@@ -162,6 +169,13 @@
  * <Passability:player> - событие будет проходить сквозь игрока, но будет сталкиваться с другими событиями.
  * <Passability:events> - событие будет проходить сквозь другие события, но будет сталкиваться с игроком.
  * <Passability:player-and-events> - событие будет проходить сквозь игрока и другие события.
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать

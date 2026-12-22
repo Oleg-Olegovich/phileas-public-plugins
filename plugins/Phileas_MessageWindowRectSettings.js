@@ -12,10 +12,11 @@
 // 2026.December.14 Ver1.3.2 Preserve legacy offsets and active dialogue, and store window settings per save
 // 2026.December.17 Ver1.3.3 Apply pending message window sizes before wrapping and correct the English color struct annotation
 // 2026.December.20 Ver1.3.4 Keep embedded choices aligned in either plugin order and document both dimmer color commands
+// 2026.December.22 Ver1.3.5 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.3.4 Customization of the size and position of message and choice lists windows
+ * @plugindesc v1.3.5 Customization of the size and position of message and choice lists windows
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -154,12 +155,16 @@
  *
  * You can always write to the author if you need other features or even plugins.
  * Patreon: https://www.patreon.com/treeverse_games
- * Boosty: https://boosty.to/phileas
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -172,7 +177,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.3.4 Кастомизация размера и положения окон сообщений и списков выбора
+ * @plugindesc v1.3.5 Кастомизация размера и положения окон сообщений и списков выбора
  * @author Phileas
  *
  * @param messageWindowWidth
@@ -310,13 +315,18 @@
  * 5) Цвета затемнённого фона по умолчанию - восстанавливает стандартные цвета фона.
  *
  * Вы всегда можете написать автору, если вам нужны другие функции или даже плагины.
- * Boosty: https://boosty.to/phileas
  * Patreon: https://www.patreon.com/treeverse_games
- * RPG Maker Web: https://forums.rpgmakerweb.com/index.php?members/phileas.176075/
  * RPG Maker Union: https://rpgmakerunion.ru/id/phileas
  * Email: olek.olegovich gmail.com
  * Telegram: olekolegovich
  * 
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
+ *
  * [Лицензия]
  * Плагин распространяется по лицензии MIT. Его можно использовать
  * в коммерческих и некоммерческих проектах, изменять и распространять.

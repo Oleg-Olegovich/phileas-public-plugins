@@ -4,10 +4,11 @@
 // [Update History]
 // 2023.August.9 Ver1.0.0 First Release
 // 2026.December.14 Ver1.0.1 Keep the window aliases local and translate the coordinate labels
+// 2026.December.22 Ver1.0.2 Update support and catalog links in the plugin help
 
 /*:
  * @target MZ
- * @plugindesc v1.0.1 Allows you to set custom name input window sizes and coordinates.
+ * @plugindesc v1.0.2 Allows you to set custom name input window sizes and coordinates.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -47,6 +48,12 @@
  * [Summary]
  * If the value of the parameter is less than 1, then the default value is set.
  *
+ * If you find this plugin useful, please consider supporting Phileas on Boosty.
+ * https://boosty.to/phileas
+ *
+ * English plugin catalog on GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/eng.md
+ *
  * [License]
  * Released under the MIT License. You may use, modify, and distribute
  * this plugin in commercial and non-commercial projects.
@@ -59,7 +66,7 @@
  
 /*:ru
  * @target MZ
- * @plugindesc v1.0.1 Позволяет задать пользовательские размеры и координаты окна ввода имени.
+ * @plugindesc v1.0.2 Позволяет задать пользовательские размеры и координаты окна ввода имени.
  * @author Phileas
  *
  * @param nameWindowWidth
@@ -98,6 +105,13 @@
  * @help
  * [Summary]
  * Если значение параметра меньше 1, устанавливается стандартное значение.
+ *
+ * Если плагин вам пригодился, пожалуйста, рассмотрите возможность
+ * поддержать работу Phileas на Boosty.
+ * https://boosty.to/phileas
+ *
+ * Русскоязычный каталог плагинов на GitHub
+ * https://github.com/Oleg-Olegovich/phileas-public-plugins/blob/master/docs/rus.md
  *
  * [License]
  * Плагин распространяется по лицензии MIT. Его можно использовать
